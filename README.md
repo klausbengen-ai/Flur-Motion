@@ -1,0 +1,103 @@
+# Flurwache
+
+Lokale HTML-Anwendung und Shelly-Skript für eine zweistufige Pushover-Alarmkette
+bei ausbleibender Bewegung. Entwickelt für Shelly Plus Plug S (SNPL-00112EU,
+Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
+
+## Starten
+
+1. Das Repository über **Code → Download ZIP** herunterladen und entpacken.
+2. **index.html** per Doppelklick im Browser öffnen.
+3. Shelly-IP, Sensor-MAC, Pushover-App-Token und die User Keys beider Empfänger
+   eintragen. Telefonnummer und Alarmton nach Bedarf ergänzen.
+4. Aktivzeit und Fristen einstellen und **Skript erstellen** anklicken.
+5. Das vollständige Skript kopieren und im Shelly-Editor einsetzen oder die
+   optionale direkte Übertragung nutzen.
+
+Die HTML-Anwendung ist eigenständig und benötigt zum Erstellen des Skripts
+keinen Webserver und keine externen Bibliotheken. Für die direkte Übertragung
+muss der Browser die Steckdose im eigenen Netzwerk erreichen dürfen. Von einer
+extern gehosteten HTTPS-Seite kann die Verbindung zum lokalen Gerät eingeschränkt
+sein. In diesem Fall die Datei lokal öffnen oder den Shelly-Editor verwenden.
+
+## Funktionen und Voreinstellungen
+
+| Einstellung | Vorgabe |
+|---|---|
+| Tägliche Aktivzeit | 08:00–22:00 Uhr, Gerätezeit |
+| Inaktivität bis zum ersten Alarm | 15 Minuten, frei einstellbar |
+| Erste Quittierungsfrist | 10 Minuten |
+| Zweite Quittierungsfrist | 10 Minuten |
+| Pushover-Wiederholung | 60 Sekunden |
+| Quittierungsabfrage | 30 Sekunden, zuzüglich Prüftakt/Antwortzeit |
+| Regelmäßige Statusausgabe | 60 Sekunden |
+
+Der Countdown beginnt mit der auswertbaren Sensormeldung **Keine Bewegung**,
+nach dem Sensor-Nachlauf. Bei der Quittierung des ersten Empfängers endet die
+Kette. Ohne bestätigte Quittierung wird der zweite Empfänger benachrichtigt.
+Dessen Quittierung bedeutet die Übernahme der Kontaktaufnahme. Eine dritte
+Alarmstufe ist nicht eingerichtet.
+
+Außerhalb der Aktivzeit beginnen keine neuen Alarmketten. Eine bereits laufende
+Kette wird zu Ende geführt und kann deshalb auch nach 22:00 Uhr benachrichtigen.
+Zu Beginn der nächsten Aktivzeit beginnt die volle Wartezeit frisch. Ein Fenster
+über Mitternacht und Betrieb rund um die Uhr sind ebenfalls möglich. Bei
+unklarer Gerätezeit werden neue Ketten pausiert; laufende Ketten bleiben aktiv.
+Die Shelly-Zeitzone korrekt einstellen, beispielsweise **Europe/Berlin**.
+
+Die Konsole zeigt Bewegung, Countdown, Versand, Fehler und Quittierungsdetails.
+Ein optionaler Telefonlink in der zweiten Nachricht ersetzt keine Quittierung.
+Für eigene Pushover-Töne muss der App-Token zum Konto gehören, in dem der Ton
+hochgeladen ist. Für iPhones darf eine eigene MP3 höchstens 30 Sekunden lang sein.
+
+## Eigene Daten
+
+Diese Projektfassung enthält keine persönlichen Pushover-Schlüssel,
+Telefonnummern oder tatsächlichen Geräteadressen. Die Werte werden erst lokal
+im Formular oder im Skript ergänzt. Einstellungen werden nicht automatisch im
+Browser gespeichert. Ein JSON-Export lässt Pushover-Schlüssel standardmäßig weg;
+das Gerätekennwort wird nie exportiert. Generierte Skripte und ausdrücklich mit
+Schlüsseln exportierte Einstellungen sind privat aufzubewahren und nicht ins
+Repository zu übernehmen. Die .gitignore enthält dafür typische Dateinamen.
+
+## Grenzen
+
+Dies ist eine ergänzende Test- und Automatisierungslösung. Strom, Netzwerk,
+Internet, Sensor-Empfang und Pushover müssen funktionieren. Ausbleibende
+Sensor-Telegramme werden nicht gesondert überwacht. Nach einem Skript-/Geräte-
+neustart gehen lokale Timer und Alarmkennungen verloren. Verschlüsselte
+BTHome-Nutzdaten werden nicht entschlüsselt. Ein erfolgreicher Upload oder ein
+laufendes Skript beweist noch keine Alarmzustellung; beide Stufen praktisch testen.
+
+## Dateien und Dokumentation
+
+- [index.html](index.html): vollständige Einrichtungsanwendung.
+- [Shelly_Flur_Pushover_15min.js](Shelly_Flur_Pushover_15min.js): separate Skriptvorlage.
+- [Einrichtung](docs/Einrichtung.md): Bedienung und direkte Übertragung.
+- [Skript und Testablauf](docs/Skript_und_Tests.md): Verhalten, Zeitfenster und Grenzen.
+
+## Entwicklung und Prüfung
+
+Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei.
+Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
+die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
+
+`node tests/schedule.cjs` prüft 16 Zeitfenster-Szenarien mit simuliertem Shelly
+und simulierten HTTP-Aufrufen. `python3 tools/check_project.py` prüft, dass die
+Vorlagen übereinstimmen und keine bekannten privaten Werte enthalten sind.
+
+Die ursprüngliche Einrichtung wurde zusätzlich mit 40 simulierten DOM-/Geräte-
+Prüfungen und zehn Alarmabläufen getestet. Die GitHub-Fassung verwendet leere
+persönliche Eingaben; die echte Geräteverbindung und die Telefon-Bedienung
+müssen nach Einrichtung vor Ort getestet werden.
+
+## Quellen
+
+- [Shelly Script API](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/)
+- [Shelly Gerätezeit](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Sys/)
+- [Shelly Anmeldung](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/)
+- [Pushover API](https://pushover.net/api)
+- [Pushover Quittierungen](https://pushover.net/api/receipts)
+- [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
+
+Stand: 06.12.2026 · Anwendung 1.1.
