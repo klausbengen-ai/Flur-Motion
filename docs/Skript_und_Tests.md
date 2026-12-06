@@ -1,0 +1,228 @@
+# Flur-Alarmkette mit zwei Pushover-Empfaengern
+
+Vorbereitet fuer Shelly Plus Plug S SNPL-00112EU, Firmware 1.7.6, und
+Shelly BLU Motion SBMO-003Z, MAC <SENSOR-MAC>.
+
+## Einrichtung
+
+1. Das bisherige Empfangstestskript stoppen.
+2. Den kompletten Inhalt von `Shelly_Flur_Pushover_15min.js` in dessen Editor einfuegen.
+3. Oben `PUSHOVER_APP_TOKEN` und `PUSHOVER_USER_KEY` zwischen den Anfuehrungszeichen eintragen.
+   Verwendet werden der Application/API Token und dein eigener User Key aus Pushover.
+   `PUSHOVER_FREUND_KEY` muss den User Key des zweiten Empfaengers enthalten.
+4. `INAKTIV_MINUTEN = 15` ist die Testwartezeit. Fuer drei Stunden spaeter `180` eintragen.
+   `QUITTIER_MINUTEN = 10` ist deine Zeit zum Quittieren.
+   `FREUND_QUITTIER_MINUTEN = 10` ist unabhaengig davon die Zeit fuer deinen Kumpel.
+   `POLL_SEKUNDEN = 30` bestimmt
+   die regelmaessige Statusabfrage; nicht unter fuenf Sekunden setzen.
+   `ALARM_TON = "Alarm"` waehlt fuer beide Alarmstufen den hochgeladenen eigenen Ton.
+   Der Name `Alarm` ist ein Beispiel fuer einen eigenen Ton und muss zum Konto passen.
+   Ein leerer Wert verwendet den persoenlichen Standardton.
+   `TELEFON_KLAUS` kann optional die Rufnummer der ueberwachten Person mit Laendervorwahl enthalten.
+   Nur die Nachricht an den Kumpel erhaelt den Link `Klaus jetzt anrufen`.
+5. Speichern und Starten. Nach Aenderungen jeweils stoppen, speichern und neu starten.
+6. Konsole offen lassen, einmal am Sensor vorbeigehen, dann den Flur verlassen.
+
+## Tägliche Aktivzeit und Ruhepause
+
+Voreinstellung: **täglich 08:00 bis 22:00 Uhr**, nach der lokalen Uhrzeit der
+Shelly-Steckdose. In der HTML-Anwendung stehen dafür **Tägliche Aktivzeit verwenden**,
+**Aktiv von** und **Aktiv bis** zur Verfügung. Die Eingaben werden in das gesamte
+Skript übernommen und zusammen mit den anderen Einstellungen exportiert/importiert.
+
+Im separaten Skript entsprechen dem:
+
+```javascript
+let ZEITFENSTER_NUTZEN = true;
+let AKTIV_VON = "08:00";
+let AKTIV_BIS = "22:00";
+```
+
+- Beginn ist eingeschlossen, Ende ausgeschlossen: um 08:00 aktiv, ab 22:00 Pause.
+- Außerhalb dieser Zeit werden **keine neuen Alarmketten** gestartet. Die Ruhepause
+  ist nicht mit der normalen Inaktivitäts-Wartezeit zu verwechseln.
+- Wie vom Benutzer gewählt, wird eine **bereits begonnene Alarmkette zu Ende geführt**.
+  Wiederholungen und die Benachrichtigung des Kumpels können deshalb auch nach 22:00
+  erfolgen. Die Aktivzeit ist keine harte Stummschaltung laufender Alarme.
+- Zu Beginn der nächsten Aktivzeit beginnt die volle Inaktivitäts-Wartezeit neu.
+  Beispiel: Ist der zuletzt bekannte Sensorstatus „Keine Bewegung“, läuft ab 08:00
+  der 15-Minuten-Timer; der erste neue Alarm ist frühestens ungefähr 08:15 möglich.
+  Nachtstunden werden nicht angerechnet. Ohne auswertbaren Sensorzustand wartet
+  die Überwachung weiterhin auf eine Sensormeldung.
+- Bewegung wird auch in der Pause ausgewertet. Sie quittiert keine laufenden Alarme.
+- Auch ein Zeitfenster über Mitternacht ist möglich, beispielsweise 22:00 bis 08:00.
+  Gleiche Beginn-/Endzeiten werden abgelehnt. Für 24 Stunden den Schalter in der
+  Anwendung ausschalten bzw. `ZEITFENSTER_NUTZEN = false` setzen.
+- Im Log erscheinen Ruhepause, Aktivierung und neu beginnende Wartezeit. Ist die
+  Gerätezeit nicht synchronisiert, werden keine neuen Alarmketten begonnen;
+  Uhrzeit, Internet/SNTP und Gerätezeitzone prüfen. Bereits laufende Ketten werden
+  weitergeführt. Nach Wiederherstellung der Uhr beginnt die Wartezeit frisch.
+- In der Shelly-Konfiguration **Europe/Berlin** einstellen. Es gilt die Gerätezeit,
+  nicht die Uhrzeit des Rechners mit der HTML-Anwendung. Das Skript nutzt `sys.time`
+  und den synchronisierten Unix-Zeitstempel. Fristen innerhalb einer Alarmkette
+  werden weiterhin anhand der Geräte-Laufzeit gemessen.
+
+**Aktualisieren:** Die neue HTML-Datei herunterladen und öffnen. Gesicherte bisherige
+Einstellungen bei Bedarf laden, die Aktivzeiten prüfen, das Skript neu erstellen
+und auf den Shelly übertragen. Nur die HTML-Datei zu ersetzen verändert das bereits
+laufende Skript auf der Steckdose nicht. Ein laufender Alarm sollte vor dem manuellen
+Skriptwechsel abgeschlossen werden; ein Neustart verliert die gespeicherte Alarmkennung.
+
+## Erwarteter Testablauf
+
+- Erst erscheint `Bewegung im Flur`.
+- Nach dem am Sensor eingestellten Nachlauf erscheint `Keine Bewegung. Ab jetzt 15 Minuten Wartezeit.`
+- Ab genau dieser Meldung 15 Minuten warten. Die Pruefung erfolgt alle fuenf Sekunden.
+- Pushover bekommt einen quittierbaren Testalarm mit Prioritaet 2.
+- Die Nachricht in der Pushover-App oeffnen und ausdruecklich quittieren.
+  Blosses Lesen oder Wegwischen ist keine Quittierung.
+- Pushover wiederholt den Alarm alle 60 Sekunden bis zur Quittierung, maximal zehn Minuten.
+  Nach Ablauf ohne Quittierung endet die Wiederholung. Die Nachricht bleibt sichtbar,
+  bietet danach aber keine Quittierung mehr an.
+- Wenn du rechtzeitig quittierst, endet die Alarmkette ohne Benachrichtigung des Kumpels.
+- Wenn du nicht quittierst, wird der eingetragene zweite Empfaenger benachrichtigt.
+  Er bekommt einen eigenen Alarm mit eigener Alarmkennung und eigener Quittierungsfrist.
+- Ist die Abfrage deiner Quittierung am Fristende nicht moeglich oder fehlt die Alarmkennung,
+  wird ebenfalls eine Nachricht an ihn versucht. Der Text nennt ausdruecklich den unbekannten
+  Status beziehungsweise die technische Stoerung.
+- Seine Quittierung wird als Uebernahme der Kontaktaufnahme protokolliert. Das bestaetigt noch
+  nicht, dass er Klaus erreicht hat. Ohne seine Quittierung endet die Kette mit offenem Status;
+  eine dritte Alarmstufe ist nicht eingerichtet.
+- Die Steckdose speichert die zurueckgegebene Alarmkennung im Arbeitsspeicher und fragt
+  den Status etwa alle 30 Sekunden ueber HTTPS ab. Die Meldungen benennen die jeweilige
+  Alarmstufe und unterscheiden quittiert, unquittiert und unbekannt. Die Schlussabfrage
+  wird an der lokalen Frist eingeplant; der tatsaechliche Abschluss kann sich um den
+  Prueftakt und eine HTTP-Antwortzeit verschieben.
+- Die Konsole bestaetigt, dass Pushover die Nachricht angenommen hat. Das beweist noch nicht,
+  dass sie auf dem Telefon sichtbar ist; dies direkt auf dem Telefon kontrollieren.
+- Pro Ruhephase wird eine Alarmkette gestartet: zuerst an dich, gegebenenfalls danach an
+  deinen Kumpel. Die Wiederholungen des jeweiligen Alarms uebernimmt Pushover.
+- Neue Bewegung setzt die Ueberwachung zurueck. Nach der naechsten Ruhephase beginnt sie erneut.
+  Ein bereits gesendeter Alarm wird trotzdem bis zum Abschluss weiter abgefragt;
+  solange die Kette laeuft, legt der Shelly keine zweite, parallele Alarmkette an.
+
+Der Sensor sendet bei der ersten Bewegung ein Motion-Ereignis. Weitere Bewegung verlaengert
+seinen internen Nachlauf. Erst nach Ablauf ohne weitere Bewegung sendet er No Motion.
+Deshalb kann die Nachricht um den Sensor-Nachlauf spaeter als 15 Minuten nach der letzten
+tatsaechlichen Bewegung eintreffen. Der physische letzte Bewegungszeitpunkt ist aus diesen
+Telegrammen allein nicht exakt rekonstruierbar.
+
+## Zusaetzliche Statusausgaben
+
+Die Fassung mit erweitertem Protokoll zeigt zusaetzlich `[STATUS]`-Zeilen.
+`LOG_INTERVALL_SEKUNDEN = 60` stellt den Abstand der regelmaessigen Statusausgaben ein.
+Zustandswechsel erscheinen beim naechsten Fuenf-Sekunden-Takt. Die vorhandenen
+Bewegungs-, Versand- und Quittierungsereignisse werden weiterhin sofort protokolliert.
+
+- Vor der ersten auswertbaren Sensormeldung: noch kein Inaktivitaets-Timer gestartet.
+- Bei zuletzt gemeldeter Bewegung: Hinweis, dass der Countdown erst bei `keine Bewegung` beginnt.
+- In der Ruhephase: verbleibende Minuten und Sekunden bis zur ersten Push-Nachricht.
+- Waehrend eines Alarms: Empfaenger/Stufe und verbleibende Quittierungsfrist.
+- Bei technischen Versandproblemen: Anzahl der Versuche und verbleibende technische Frist.
+- Nach einer bereits bearbeiteten Ruhephase: Hinweis auf das Warten auf neue Bewegung.
+
+Es wird kein Schluessel in diese Statusausgaben geschrieben. Der Log-Intervallwert
+bestimmt die Anzeige und veraendert weder Ruhezeit noch Quittierungsfristen oder Versand.
+Die neuen Statusmeldungen sind keine zusaetzliche Ueberwachung der Sensorverbindung.
+Fuer eine uebersichtliche Konsole `ONLY SCRIPT LOGS` aktivieren.
+
+## Alarmton, Anruf-Link und genaue Quittierungsdaten
+
+Beide Alarmstufen uebermitteln `sound: "Alarm"`. Der eigene Ton muss im Konto liegen,
+dem auch der verwendete App Token gehoert. Er kann dann bei beiden Empfaengern
+abgespielt werden, ohne dass der Kumpel die Datei selbst hochlaedt.
+Fuer iOS darf die MP3 maximal 30 Sekunden lang sein. Die tatsaechliche akustische Ausgabe
+haengt weiterhin von App-, Betriebssystem- und Geraeteeinstellungen ab. Auf beiden
+Telefonen praktisch pruefen; die Simulation kann keinen Ton hoerbar bestaetigen.
+
+Die zweite Nachricht hat den Zusatzlink `Klaus jetzt anrufen` mit einer `tel:`-Adresse.
+Antippen oeffnet die Telefonfunktion. Das ist keine Quittierung und bestaetigt keinen
+zustande gekommenen Anruf. Die Kontaktuebernahme weiterhin ausdruecklich in Pushover
+quittieren. Der Link wird nicht in die erste Nachricht an Klaus aufgenommen.
+
+Bei erkannter Quittierung erscheinen drei weitere Logzeilen:
+
+- Bestaetigt durch: Klaus, dein Kumpel, anderer Empfaenger oder fehlende Angabe.
+- Geraet: der von Pushover uebermittelte Geraetename.
+- Tatsaechlicher Zeitpunkt: `acknowledged_at` von Pushover als Datum/Uhrzeit mit UTC-Offset.
+
+Die Uhrzeit nutzt die auf der Steckdose eingestellte Zeitzone. Diese auf Europe/Berlin
+pruefen. Die Zeit rechts in der Konsole zeigt weiterhin die Erkennung beim Polling;
+die neue Zeile zeigt die von Pushover gemeldete Quittierungszeit. Fehlt eine Angabe,
+steht das ausdruecklich im Log. Bei fehlender Datumsfunktion wird der originale Unix-
+Zeitstempel angezeigt. Die Quittierung wird davon unabhaengig verarbeitet.
+Es werden keine User Keys oder App Tokens in den zusaetzlichen Logzeilen ausgegeben.
+
+## Grenzen dieser Testversion
+
+- Die Quittierung wird bei Pushover verarbeitet und beendet dort die Wiederholungen.
+  Der Shelly zeigt den abgefragten Status in der Konsole. Es gibt zwei Alarmstufen,
+  aber keine dritte Alarmstufe oder im Gerät gespeicherte Einrichtungsseite.
+  Eine tägliche Aktivzeit ist eingerichtet; die HTML-Datei dient zur lokalen Einrichtung.
+- Verschluesselte BTHome-Daten werden erkannt, die Ueberwachung wird dann pausiert und die
+  Konsole meldet die fehlende Entschluesselung. Die Verschluesselung muss fuer eine spaetere
+  Version mit dem passenden Schluessel unterstuetzt werden. Der reine Funkempfangstest davor
+  konnte noch nicht feststellen, ob die Nutzdaten auswertbar sind.
+- Nach Neustart oder erneutem Skriptstart beginnt die Erfassung neu; es gibt keine dauerhafte
+  Speicherung des letzten Bewegungszeitpunkts oder der Alarmkennung. Ein bei Pushover
+  bereits angenommener Alarm laeuft dort unabhaengig vom Skriptneustart bis zur
+  Quittierung oder bis zum Ablauf weiter; seine Abfrage geht beim Neustart verloren.
+- Ausbleibende Funktelegramme werden nicht gesondert ueberwacht. Ein verlorenes No-Motion-
+  Telegramm kann den Countdown verhindern; eine verlorene Bewegungsmeldung kann Fehlalarm
+  verursachen. Dies ist ein Funktionstest der Meldungskette.
+- Bei unbestaetigtem Versand werden maximal drei Versuche mit jeweils mindestens 60 Sekunden
+  Abstand unternommen. Bei permanentem HTTP-Eingabefehler endet der Versand sofort.
+  Nach dem letzten Fehler steht in der Konsole ausdruecklich, dass keine Annahme bestaetigt
+  wurde. Die Stufe wartet dann bis zur Frist (gerechnet ab dem ersten Versandversuch).
+  In Stufe 1 folgt dann ein Versandversuch an den Kumpel mit technischer Fehlerbeschreibung;
+  in Stufe 2 bleibt die Lage offen. Eine verlorene HTTP-Antwort kann trotz erfolgter Annahme
+  einen doppelten Versand bewirken. Bei bestaetigter Annahme beginnt die Quittierungsfrist
+  mit deren Rueckmeldung. Es gibt keine Garantie einer Zustellung bei gestoerter Verbindung.
+- Die HTTPS-Zertifikatspruefung bleibt aktiv. Bei Zertifikats-/Zeitproblemen wird der Fehler
+  behandelt; es wird nicht auf unverschluesseltes HTTP ausgewichen.
+
+## Quellen
+
+- Shelly BLU Motion, Ereignisverhalten und Felder: https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU/motion/
+- BTHome v2, Feldformat und Verschluesselungsbit: https://bthome.io/format/
+- Shelly BLE-Skriptbeispiel (String.at, Scanner): https://www.shelly.com/blogs/scripts-library/shelly-gen2-ble-gateway-script-for-blu-button1-integration
+- Shelly HTTP.POST: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/HTTP/
+- Pushover API (JSON-POST, Prioritaet und Status): https://pushover.net/api
+- Pushover Quittierungsabfrage: https://pushover.net/api/receipts
+
+Aktualisiert am 06.12.2026. Die bisherige erste Alarmstufe wurde am 05.12.2026 praktisch
+mit Versand, Quittierung und Ablauf ohne Quittierung bestaetigt. Die neue zweistufige Version
+hat 25 simulierte Pruefungen bestanden, darunter getrennte Empfaenger/Quittierungen,
+unbekannter Status am Fristende, Versandfehler und Ruecksetzung durch neue Bewegung.
+Es wurden dabei keine echten Testnachrichten verschickt. Der vom Benutzer uebermittelte
+zweite User Key wurde auf sein Format geprueft, nicht gegen das reale Pushover-Konto validiert.
+Am 06.12.2026 bestaetigte das vom Benutzer uebermittelte Geraeteprotokoll auch den
+zweistufigen Ablauf praktisch: erster Alarm 17:21:25, Ablauf ohne Klaus-Quittierung
+17:31:31, Annahme der zweiten Nachricht 17:31:36, erkannte Kumpel-Quittierung 17:33:56.
+Diese Angaben beziehen sich auf die Fassung vor Alarmton/Anruf-Link/Quittierungsdetails.
+
+Erweiterung des Protokolls am 06.12.2026: Syntax geprueft. In sechs simulierten
+Ablaufszenarien waren die ausgeloesten HTTP-Anfragen vor und nach der Log-Erweiterung
+identisch. Zwei weitere Pruefungen bestaetigten Statuswechsel, Countdown-Ausgabe,
+Begrenzung der Ausgabehaeufigkeit und das Ausbleiben von Schluesseln in den Logs.
+
+Erweiterung am 06.12.2026: Sirenenton, Anruf-Link in Stufe 2 und Quittierungsdetails.
+Syntaxpruefung und zehn simulierte Pruefungen bestanden: sechs vergleichen die
+bisherigen Alarmablaeufe, weitere pruefen Ton/Link, Empfaenger/Geraet/Zeit ohne
+Schluesselausgabe, fehlende Quittierungsmetadaten und Datumsanzeige mit Rueckfall.
+Es wurden keine echten Nachrichten oder Anrufe ausgeloest. Die neuen Funktionen
+sind auf den beiden Telefonen noch praktisch zu pruefen.
+
+Datumsfunktionen: https://shelly-api-docs.shelly.cloud/gen2/Scripts/LanguageReference/
+
+Eigener Ton am 06.12.2026 nach Screenshot auf `Alarm` umgestellt. Die zehn
+Simulationen wurden mit diesem exakten Namen erneut bestanden; die reale
+Sound-Wiedergabe ist noch auf beiden Telefonen zu pruefen.
+Quelle zu eigenen Toenen: https://blog.pushover.net/posts/2021/3/custom-sounds
+
+Zeitfenster-Erweiterung am 06.12.2026: täglich 08:00 bis 22:00 Uhr, vom Benutzer
+gewählte Fortführung laufender Ketten und volle neue Wartezeit zu Beginn der Aktivzeit.
+16 simulierte Zeitfenster-Szenarien, 40 Prüfungen der HTML-Anwendung und zehn
+simulierte Alarmprüfungen im 24-Stunden-Modus bestanden. Es wurden keine echten
+Geräte verändert oder Nachrichten versendet.
+Quelle zur Gerätezeit: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Sys/

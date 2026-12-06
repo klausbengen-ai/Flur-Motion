@@ -1,0 +1,40 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
+process.env.TZ='Europe/Berlin';
+const path=require('path');
+const source=fs.readFileSync(path.join(__dirname,'..','Shelly_Flur_Pushover_15min.js'),'utf8').replace('FREUND_USER_KEY_EINTRAGEN','F'.repeat(30));
+let checks=0;
+function test(name,fn){fn();checks++;console.log('PASS '+name);}
+function boot(iso,opts={}){
+ let wall=Date.parse(iso)/1000,uptime=0,clock=true,pending=[],calls=[],logs=[],timers=[];
+ let code=source.replace('APP_TOKEN_EINTRAGEN','A'.repeat(30)).replace('USER_KEY_EINTRAGEN','B'.repeat(30));
+ for(const [name,value] of Object.entries(opts))code=code.replace(new RegExp('^let '+name+' = [^\\n]*;[^\\n]*$','m'),'let '+name+' = '+JSON.stringify(value)+';');
+ const c=vm.createContext({print:(...x)=>logs.push(x.join(' ')),
+ Shelly:{getComponentStatus:()=>{const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});pending.push(callback);}},
+ Timer:{set:(...args)=>{timers.push(args);return timers.length;}},BLE:{Scanner:{SCAN_RESULT:1,INFINITE_SCAN:-1,Subscribe:()=>{},Start:()=>true}}});
+ vm.runInContext('String.prototype.at=function(i){return this.charCodeAt(i);};',c);vm.runInContext(code,c);
+ const ev=expr=>vm.runInContext(expr,c);
+ function noMotion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x00"}});');}
+ function motion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x01"}});');}
+ function advance(sec){for(let left=sec;left>0;){const step=Math.min(5,left);left-=step;wall+=step;uptime+=step;ev('pruefen();statusAusgeben();');}}
+ function reply(data,error=0,code=200){const cb=pending.shift();assert(cb,'expected pending HTTP');cb({code,body:JSON.stringify(data)},error);}
+ function setClock(valid){clock=valid;ev('pruefen();statusAusgeben();');}
+ function jump(iso){wall=Date.parse(iso)/1000;ev('pruefen();statusAusgeben();');}
+ return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,get pending(){return pending.length;}};
+}
+test('No new alarm during night; explicit pause logs',()=>{const s=boot('2026-12-06T23:00:00+01:00');s.noMotion();s.advance(3600);assert.equal(s.calls.length,0);assert.equal(s.ev('ruheSeit'),null);assert(s.logs.some(x=>x.includes('Ruhepause')));});
+test('Morning starts full 15 minutes using known idle sensor state',()=>{const s=boot('2026-12-07T07:55:00+01:00');s.noMotion();s.advance(300);assert.equal(s.ev('ruheSeit'),300);s.advance(895);assert.equal(s.calls.length,0);s.advance(5);assert.equal(s.calls.length,1);assert.equal(s.calls[0].uptime,1200);});
+test('Idle time before 22:00 does not carry into next morning',()=>{const s=boot('2026-12-06T21:55:00+01:00');s.noMotion();s.advance(600);assert.equal(s.calls.length,0);s.jump('2026-12-07T08:00:00+01:00');const since=s.ev('ruheSeit');s.advance(895);assert.equal(s.calls.length,0);s.advance(5);assert.equal(s.calls.length,1);assert.equal(s.calls[0].uptime-since,900);});
+test('Start included, end excluded',()=>{for(const [iso,expected] of [['2026-12-06T07:59:59+01:00',0],['2026-12-06T08:00:00+01:00',1],['2026-12-06T21:59:59+01:00',1],['2026-12-06T22:00:00+01:00',0]])assert.equal(boot(iso).ev('zeitStatus'),expected,iso);});
+test('Existing chain continues polling and can escalate after 22:00',()=>{const s=boot('2026-12-06T21:44:00+01:00');s.noMotion();s.advance(900);assert.equal(s.ev('alarmStufe'),1);s.reply({status:1,receipt:'R'.repeat(30)});s.advance(30);s.reply({status:1,acknowledged:0,expired:0});s.advance(30);assert.equal(s.ev('zeitStatus'),0);assert.equal(s.ev('alarmStufe'),1);s.reply({status:1,acknowledged:0,expired:0});s.advance(600);s.reply({status:1,acknowledged:0,expired:1});assert.equal(s.ev('alarmStufe'),2);s.advance(5);assert.equal(s.calls.at(-1).stage,2);s.reply({status:1,receipt:'S'.repeat(30)});s.advance(30);s.reply({status:1,acknowledged:1,expired:0,acknowledged_by:'FFFFFFFFFFFFFFFFFFFFFFFFFFFFFF'});assert.equal(s.ev('alarmStufe'),0);const n=s.calls.length;s.advance(1800);assert.equal(s.calls.length,n);});
+test('In-flight first POST at pause boundary is preserved',()=>{const s=boot('2026-12-06T21:44:00+01:00');s.noMotion();s.advance(900);s.advance(60);assert.equal(s.ev('zeitStatus'),0);assert.equal(s.ev('alarmStufe'),1);s.reply({status:1,receipt:'R'.repeat(30)});s.advance(30);assert.equal(s.calls.at(-1).method,'HTTP.GET');});
+test('Unsynced clock prevents new alarms and recovers with a fresh countdown',()=>{const s=boot('2026-12-06T08:00:00+01:00');s.setClock(false);s.noMotion();s.advance(1800);assert.equal(s.calls.length,0);assert.equal(s.ev('zeitStatus'),-1);s.setClock(true);const start=s.ev('ruheSeit');s.advance(900);assert.equal(s.calls.length,1);assert.equal(s.calls[0].uptime-start,900);});
+test('Clock loss clears partial idle countdown',()=>{const s=boot('2026-12-06T08:00:00+01:00');s.noMotion();s.advance(600);s.setClock(false);s.advance(600);assert.equal(s.calls.length,0);s.setClock(true);s.advance(895);assert.equal(s.calls.length,0);s.advance(5);assert.equal(s.calls.length,1);});
+test('Current chain continues when clock sync is lost',()=>{const s=boot('2026-12-06T12:00:00+01:00');s.noMotion();s.advance(900);s.reply({status:1,receipt:'R'.repeat(30)});s.setClock(false);s.advance(30);assert.equal(s.calls.at(-1).method,'HTTP.GET');s.reply({status:1,acknowledged:1,expired:0});assert.equal(s.ev('alarmStufe'),0);});
+test('24-hour mode works without a synchronized wall clock',()=>{const s=boot('2026-12-06T23:00:00+01:00',{ZEITFENSTER_NUTZEN:false});s.setClock(false);s.noMotion();s.advance(900);assert.equal(s.calls.length,1);});
+test('Overnight window remains continuous across midnight',()=>{const s=boot('2026-12-06T23:55:00+01:00',{AKTIV_VON:'22:00',AKTIV_BIS:'08:00'});s.noMotion();s.advance(895);assert.equal(s.calls.length,0);assert.equal(s.ev('ruheSeit'),0);s.advance(5);assert.equal(s.calls.length,1);});
+test('Overnight window boundaries',()=>{const cfg={AKTIV_VON:'22:00',AKTIV_BIS:'08:00'};for(const [iso,expected] of [['2026-12-06T21:59:59+01:00',0],['2026-12-06T22:00:00+01:00',1],['2026-12-07T07:59:59+01:00',1],['2026-12-07T08:00:00+01:00',0]])assert.equal(boot(iso,cfg).ev('zeitStatus'),expected);});
+test('Invalid/equal times stop initialization',()=>{for(const opts of [{AKTIV_VON:'25:00'},{AKTIV_BIS:'8:00'},{AKTIV_VON:'22:00',AKTIV_BIS:'22:00'},{ZEITFENSTER_NUTZEN:'true'}]){const s=boot('2026-12-06T12:00:00+01:00',opts);assert.equal(s.timers.length,0);assert(s.logs.some(x=>x.includes('STOPP')));}});
+test('Jump to another active day does not reuse overnight idle time',()=>{const s=boot('2026-12-06T12:00:00+01:00');s.noMotion();s.advance(600);s.jump('2026-12-07T12:10:00+01:00');assert.equal(s.calls.length,0);assert.equal(s.ev('ruheSeit'),600);s.advance(900);assert.equal(s.calls.length,1);});
+test('Motion resets the active countdown normally',()=>{const s=boot('2026-12-06T12:00:00+01:00');s.noMotion();s.advance(600);s.motion();s.advance(1200);assert.equal(s.calls.length,0);s.noMotion();s.advance(900);assert.equal(s.calls.length,1);});
+test('No assumed idle countdown without any sensor report',()=>{const s=boot('2026-12-07T07:55:00+01:00');s.advance(3600);assert.equal(s.calls.length,0);assert.equal(s.ev('ruheSeit'),null);});
+console.log('TOTAL '+checks+' schedule scenarios passed; no real network calls.');

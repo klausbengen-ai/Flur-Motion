@@ -1,0 +1,500 @@
+// Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
+// Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
+// Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
+// Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
+// Ohne sichere erste Quittierung: zweiter Alarm an den Kumpel.
+// Keine dritte Alarmstufe. Statusabfrage etwa alle 30 Sekunden.
+// Neustart setzt lokale Zeiten und die gespeicherte Alarmkennung zurueck.
+
+// ================= HIER EINSTELLEN =================
+let INAKTIV_MINUTEN = 15; // Spaeter z. B. 180 fuer drei Stunden
+let QUITTIER_MINUTEN = 10;
+let FREUND_QUITTIER_MINUTEN = 10;
+let PUSHOVER_APP_TOKEN = "APP_TOKEN_EINTRAGEN";
+let PUSHOVER_USER_KEY = "USER_KEY_EINTRAGEN";
+let PUSHOVER_FREUND_KEY = "FREUND_USER_KEY_EINTRAGEN";
+let SENSOR_MAC = "aa:bb:cc:dd:ee:ff";
+let TELEFON_KLAUS = ""; // Anruf-Link nur fuer deinen Kumpel
+let ALARM_TON = "Alarm"; // Leer lassen fuer den Standardton
+let LOG_INTERVALL_SEKUNDEN = 60;
+let ZEITFENSTER_NUTZEN = true; // false: rund um die Uhr aktiv
+let AKTIV_VON = "08:00";
+let AKTIV_BIS = "22:00";
+// ==================================================
+
+let MAX_VERSUCHE = 3;
+let RETRY_SEKUNDEN = 60;
+let POLL_SEKUNDEN = 30;
+let bewegung = -1; // -1: noch kein auswertbarer Zustand
+let ruheSeit = null;
+let fertig = false;
+let sendet = false;
+let versuche = 0;
+let naechsterVersuch = 0;
+let alarmStufe = 0;
+let angenommen = false;
+let eskalationsGrund = "";
+let verschluesseltGemeldet = false;
+let receipt = "";
+let abfrageAb = 0;
+let quittFrist = 0;
+let zeitStatus = -2; // -2: noch nicht geprueft, -1: Uhr unklar, 0: Pause, 1: aktiv
+let zeitfensterKennung = null;
+
+function jetzt() {
+  return Shelly.getComponentStatus("sys").uptime;
+}
+
+function uhrzeitMinuten(text) {
+  if (typeof text !== "string" || text.length !== 5 || text.at(2) !== 58) return -1;
+  for (let i = 0; i < 5; i++) {
+    if (i !== 2 && (text.at(i) < 48 || text.at(i) > 57)) return -1;
+  }
+  let stunde = Number(text.slice(0, 2));
+  let minute = Number(text.slice(3, 5));
+  if (stunde > 23 || minute > 59) return -1;
+  return stunde * 60 + minute;
+}
+
+function zeitfensterPruefen() {
+  let neu = 1;
+  let kennung = 0;
+  if (ZEITFENSTER_NUTZEN) {
+    let sys = Shelly.getComponentStatus("sys");
+    let minute = uhrzeitMinuten(sys.time);
+    if (minute < 0 || typeof sys.unixtime !== "number" || !(sys.unixtime > 0)) {
+      neu = -1;
+    } else {
+      let von = uhrzeitMinuten(AKTIV_VON);
+      let bis = uhrzeitMinuten(AKTIV_BIS);
+      let aktiv = von < bis ? minute >= von && minute < bis : minute >= von || minute < bis;
+      neu = aktiv ? 1 : 0;
+      // Erkennt auch einen neuen Tag nach einer groesseren Uhrzeitkorrektur.
+      kennung = Math.floor(sys.unixtime / 60) - ((minute - von + 1440) % 1440);
+    }
+  }
+  if (neu === zeitStatus && (neu !== 1 || kennung === zeitfensterKennung)) return;
+  zeitStatus = neu;
+  zeitfensterKennung = neu === 1 ? kennung : null;
+  ruheSeit = null;
+  fertig = false;
+  if (neu === 1) {
+    print("[ZEITFENSTER] Ueberwachung aktiv.");
+    if (bewegung === 0) {
+      ruheSeit = jetzt();
+      print("[ZEITFENSTER] Sensorstatus keine Bewegung: volle Wartezeit beginnt jetzt neu.");
+    }
+  } else if (neu === 0) {
+    print("[ZEITFENSTER] Ruhepause. Keine neuen Alarme bis zur naechsten Aktivzeit.");
+  } else {
+    print("[ZEITFENSTER] Geraetezeit unklar. Keine neuen Alarme; Uhrzeit/SNTP pruefen.");
+  }
+  if (neu !== 1 && alarmStufe !== 0) {
+    print("[ZEITFENSTER] Bereits laufende Alarmkette wird bis zum Abschluss weitergefuehrt.");
+  }
+}
+
+function httpAntwort(result, errorCode) {
+  if (errorCode !== 0 || !result || result.code !== 200) return null;
+  try {
+    let daten = JSON.parse(result.body);
+    if (daten && daten.status === 1) return daten;
+  } catch (e) {
+    return null;
+  }
+  return null;
+}
+
+function gueltigerSchluessel(wert) {
+  if (typeof wert !== "string" || wert.length !== 30) return false;
+  for (let i = 0; i < wert.length; i++) {
+    let c = wert.at(i);
+    if (!((c >= 48 && c <= 57) || (c >= 65 && c <= 90) ||
+          (c >= 97 && c <= 122))) return false;
+  }
+  return true;
+}
+
+function zweiStellen(wert) {
+  return wert < 10 ? "0" + wert : "" + wert;
+}
+
+function quittierzeitText(unixzeit) {
+  if (typeof unixzeit !== "number" || !(unixzeit > 0)) {
+    return "von Pushover nicht uebermittelt";
+  }
+  try {
+    let datum = new Date(unixzeit * 1000);
+    let offset = -datum.getTimezoneOffset();
+    let betrag = Math.abs(offset);
+    return zweiStellen(datum.getDate()) + "." +
+      zweiStellen(datum.getMonth() + 1) + "." + datum.getFullYear() + " " +
+      zweiStellen(datum.getHours()) + ":" + zweiStellen(datum.getMinutes()) + ":" +
+      zweiStellen(datum.getSeconds()) + " UTC" + (offset < 0 ? "-" : "+") +
+      zweiStellen(Math.floor(betrag / 60)) + ":" + zweiStellen(betrag % 60);
+  } catch (e) {
+    // Eine fehlende Datumsfunktion darf die Alarmkette nicht abbrechen.
+    return "Unixzeit " + unixzeit + " (UTC-Sekunden seit 01.01.1970)";
+  }
+}
+
+function quittierungDetails(antwort) {
+  let wer = "von Pushover nicht uebermittelt";
+  if (antwort.acknowledged_by === PUSHOVER_USER_KEY) wer = "Klaus";
+  else if (antwort.acknowledged_by === PUSHOVER_FREUND_KEY) wer = "dein Kumpel";
+  else if (typeof antwort.acknowledged_by === "string" && antwort.acknowledged_by !== "") {
+    wer = "anderer Empfaenger"; // Niemals den User Key ins Log schreiben.
+  }
+  let geraet = "von Pushover nicht uebermittelt";
+  if (typeof antwort.acknowledged_by_device === "string" &&
+      antwort.acknowledged_by_device !== "") {
+    geraet = antwort.acknowledged_by_device.slice(0, 25);
+  }
+  print("[QUITTIERUNG] Bestaetigt durch:", wer);
+  print("[QUITTIERUNG] Geraet:", geraet);
+  print("[QUITTIERUNG] Tatsaechlicher Zeitpunkt:", quittierzeitText(antwort.acknowledged_at));
+}
+
+function neuerZyklus() {
+  fertig = false;
+  // Ein bereits laufender Alarm wird durch Bewegung nicht quittiert.
+}
+
+function fristMinuten() {
+  return alarmStufe === 1 ? QUITTIER_MINUTEN : FREUND_QUITTIER_MINUTEN;
+}
+
+function stufeStarten(stufe, grund) {
+  alarmStufe = stufe;
+  eskalationsGrund = grund;
+  angenommen = false;
+  receipt = "";
+  versuche = 0;
+  naechsterVersuch = jetzt();
+  quittFrist = jetzt() + fristMinuten() * 60;
+  print("Alarmstufe", alarmStufe, "gestartet.");
+}
+
+function offenBeenden(grund) {
+  print("Alarmstufe", alarmStufe, ":", grund);
+  if (alarmStufe === 1) {
+    stufeStarten(2, grund);
+  } else {
+    print("Zweite Alarmstufe bleibt ungeklaert. Keine weitere automatische Alarmstufe.");
+    alarmStufe = 0;
+    receipt = "";
+  }
+}
+
+function bewegungswert(daten) {
+  // BTHome v2; Bytezugriff mit Shellys String.at().
+  if (typeof daten !== "string" || daten.length < 1) return null;
+  let info = daten.at(0);
+  if ((info >> 5) !== 2) return null;
+  if ((info & 1) !== 0) {
+    if (!verschluesseltGemeldet) {
+      print("STOPP: Sensor sendet verschluesselt. Schluessel/Entschluesselung fehlt.");
+      verschluesseltGemeldet = true;
+      neuerZyklus();
+      bewegung = -1;
+      ruheSeit = null;
+    }
+    return null;
+  }
+  let i = 1;
+  while (i < daten.length) {
+    let id = daten.at(i);
+    i += 1;
+    // Nach den numerisch sortierten Motion-Daten muss nichts gelesen werden.
+    if (id === 0x21) {
+      if (i >= daten.length) return null;
+      let wert = daten.at(i);
+      if (wert === 0 || wert === 1) return wert;
+      return null;
+    }
+    let laenge = 0;
+    if (id === 0x00 || id === 0x01) laenge = 1; // Paket-ID, Batterie
+    else if (id === 0x05) laenge = 3; // Helligkeit
+    else return null; // Unbekanntes Feld: nicht versehentlich als Motion lesen
+    if (i + laenge > daten.length) return null;
+    i += laenge;
+  }
+  return null;
+}
+
+function empfangen(event, result) {
+  if (event !== BLE.Scanner.SCAN_RESULT || !result || !result.addr) return;
+  if (result.addr.toLowerCase() !== SENSOR_MAC) return;
+  if (!result.service_data) return;
+  let wert = bewegungswert(result.service_data["fcd2"]);
+  if (wert === null) return;
+  verschluesseltGemeldet = false;
+  zeitfensterPruefen();
+
+  if (wert === 1) {
+    if (bewegung !== 1) {
+      neuerZyklus();
+      print("Bewegung im Flur. Wartezeit zurueckgesetzt. RSSI:", result.rssi);
+    }
+    bewegung = 1;
+    ruheSeit = null;
+  } else {
+    if (bewegung !== 0) {
+      neuerZyklus();
+      if (zeitStatus === 1) {
+        ruheSeit = jetzt();
+        print("Keine Bewegung. Ab jetzt", INAKTIV_MINUTEN, "Minuten Wartezeit.");
+      } else {
+        ruheSeit = null;
+        print("Keine Bewegung. Countdown pausiert: ausserhalb der Aktivzeit oder Uhrzeit unklar.");
+      }
+    }
+    bewegung = 0;
+    // Weitere Ruhe-Telegramme duerfen den Countdown NICHT neu starten.
+  }
+}
+
+function nachrichtSenden() {
+  sendet = true;
+  versuche += 1;
+  let empfaenger = alarmStufe === 1 ? PUSHOVER_USER_KEY : PUSHOVER_FREUND_KEY;
+  let text = "Seit mindestens " + INAKTIV_MINUTEN +
+    " Minuten meldet der Flursensor keine Bewegung. Bitte in Pushover quittieren.";
+  if (alarmStufe === 2) {
+    text = "Alarm bei Klaus: " + eskalationsGrund +
+      " Bitte Klaus anrufen oder nach ihm sehen. Quittiere, wenn du die Kontaktaufnahme uebernimmst.";
+  }
+  let nachricht = {
+    token: PUSHOVER_APP_TOKEN,
+    user: empfaenger,
+    priority: 2,
+    retry: 60,
+    expire: fristMinuten() * 60,
+    title: alarmStufe === 1 ? "Flur: Bitte quittieren" : "Klaus: Bitte Kontakt aufnehmen",
+    message: text
+  };
+  if (ALARM_TON !== "") nachricht.sound = ALARM_TON;
+  if (alarmStufe === 2 && TELEFON_KLAUS !== "") {
+    nachricht.url = "tel:" + TELEFON_KLAUS;
+    nachricht.url_title = "Klaus jetzt anrufen";
+  }
+  print("Sende Pushover an", alarmStufe === 1 ? "dich." : "deinen Kumpel.", "Versuch", versuche);
+  Shelly.call("HTTP.POST", {
+    url: "https://api.pushover.net/1/messages.json",
+    content_type: "application/json",
+    timeout: 15,
+    // Zertifikatspruefung bleibt aktiviert (eingebaute CA).
+    body: JSON.stringify(nachricht)
+  }, function(result, errorCode) {
+    sendet = false;
+    let antwort = httpAntwort(result, errorCode);
+    if (antwort !== null) {
+      angenommen = true;
+      quittFrist = jetzt() + fristMinuten() * 60;
+      if (gueltigerSchluessel(antwort.receipt)) {
+        receipt = antwort.receipt;
+        abfrageAb = jetzt() + POLL_SEKUNDEN;
+        print("Alarmstufe", alarmStufe, "gesendet - warte auf Quittierung.");
+      } else {
+        print("Alarm angenommen, aber Alarmkennung fehlt. Quittierungsstatus unbekannt.");
+      }
+      return;
+    }
+    let httpCode = result ? result.code : 0;
+    print("Versand nicht bestaetigt. RPC-Code:", errorCode, "HTTP-Code:", httpCode);
+    // Dauerhafte Eingabefehler nicht immer wieder an Pushover senden.
+    let dauerhaft = errorCode === 0 && httpCode >= 400 && httpCode < 500 &&
+      httpCode !== 408 && httpCode !== 429;
+    if (dauerhaft || versuche >= MAX_VERSUCHE) {
+      versuche = MAX_VERSUCHE;
+      print("Versandversuche beendet, keine Annahme bestaetigt. Warte bis zum Fristende.");
+    } else {
+      naechsterVersuch = jetzt() + RETRY_SEKUNDEN;
+      print("Neuer Versandversuch fruehestens in", RETRY_SEKUNDEN, "Sekunden.");
+    }
+  });
+}
+
+function quittierungPruefen() {
+  let dieseReceipt = receipt;
+  sendet = true;
+  Shelly.call("HTTP.GET", {
+    url: "https://api.pushover.net/1/receipts/" + dieseReceipt +
+      ".json?token=" + PUSHOVER_APP_TOKEN,
+    timeout: 15
+  }, function(result, errorCode) {
+    sendet = false;
+    if (receipt !== dieseReceipt) return;
+    let antwort = httpAntwort(result, errorCode);
+    if (antwort !== null && antwort.acknowledged === 1) {
+      quittierungDetails(antwort);
+      if (alarmStufe === 1) {
+        print("Du hast quittiert. Keine Nachricht an deinen Kumpel.");
+      } else {
+        print("Dein Kumpel hat quittiert: Kontaktaufnahme uebernommen.");
+      }
+      alarmStufe = 0;
+      receipt = "";
+      return;
+    }
+    if (antwort !== null && antwort.acknowledged === 0 && antwort.expired === 1) {
+      offenBeenden(alarmStufe === 1 ?
+        "Klaus hat innerhalb der Frist nicht quittiert." :
+        "Dein Kumpel hat innerhalb der Frist nicht quittiert.");
+      return;
+    }
+    let offen = antwort !== null && antwort.acknowledged === 0 && antwort.expired === 0;
+    if (offen) {
+      print("Alarmstufe", alarmStufe, "noch nicht quittiert.");
+    } else {
+      print("Quittierungsstatus unbekannt: Abfrage fehlgeschlagen.");
+      if (jetzt() >= quittFrist) {
+        offenBeenden("Quittierungsstatus unbekannt - technische Stoerung bei der Abfrage.");
+        return;
+      }
+    }
+    abfrageAb = jetzt() + POLL_SEKUNDEN;
+    // Eine abschliessende Abfrage an der Frist statt erst danach.
+    if (jetzt() < quittFrist && abfrageAb > quittFrist) abfrageAb = quittFrist;
+  });
+}
+
+function pruefen() {
+  zeitfensterPruefen();
+  if (sendet) return;
+  let zeit = jetzt();
+  // Eine laufende Alarmkette hat Vorrang vor einem neuen Ruhezeit-Alarm.
+  if (alarmStufe !== 0) {
+    if (receipt !== "") {
+      if (zeit >= abfrageAb) quittierungPruefen();
+    } else if (zeit >= quittFrist) {
+      offenBeenden(angenommen ?
+        "Quittierungsstatus unbekannt - die Alarmkennung fehlt." :
+        "Alarmversand technisch fehlgeschlagen; keine Quittierung pruefbar.");
+    } else if (!angenommen && versuche < MAX_VERSUCHE && zeit >= naechsterVersuch) {
+      nachrichtSenden();
+    }
+    return;
+  }
+  if (zeitStatus !== 1 || bewegung !== 0 || ruheSeit === null || fertig) return;
+  if (zeit - ruheSeit < INAKTIV_MINUTEN * 60) return;
+  fertig = true;
+  stufeStarten(1, "");
+  nachrichtSenden();
+}
+
+function starten() {
+  if (typeof ZEITFENSTER_NUTZEN !== "boolean") {
+    print("STOPP: ZEITFENSTER_NUTZEN muss true oder false sein.");
+    return;
+  }
+  if (ZEITFENSTER_NUTZEN && (uhrzeitMinuten(AKTIV_VON) < 0 ||
+      uhrzeitMinuten(AKTIV_BIS) < 0 || AKTIV_VON === AKTIV_BIS)) {
+    print("STOPP: Verschiedene Aktivzeiten im Format HH:MM eintragen. Fuer 24 Stunden Zeitfenster ausschalten.");
+    return;
+  }
+  if (typeof INAKTIV_MINUTEN !== "number" || !(INAKTIV_MINUTEN > 0)) {
+    print("STOPP: INAKTIV_MINUTEN muss eine positive Zahl sein.");
+    return;
+  }
+  if (typeof QUITTIER_MINUTEN !== "number" || !(QUITTIER_MINUTEN >= 1) ||
+      QUITTIER_MINUTEN > 180) {
+    print("STOPP: QUITTIER_MINUTEN muss zwischen 1 und 180 liegen.");
+    return;
+  }
+  if (typeof FREUND_QUITTIER_MINUTEN !== "number" || !(FREUND_QUITTIER_MINUTEN >= 1) ||
+      FREUND_QUITTIER_MINUTEN > 180) {
+    print("STOPP: FREUND_QUITTIER_MINUTEN muss zwischen 1 und 180 liegen.");
+    return;
+  }
+  if (!gueltigerSchluessel(PUSHOVER_APP_TOKEN) || !gueltigerSchluessel(PUSHOVER_USER_KEY)) {
+    print("STOPP: Pushover APP_TOKEN und USER_KEY eintragen (je 30 Zeichen).");
+    return;
+  }
+  if (!gueltigerSchluessel(PUSHOVER_FREUND_KEY) || PUSHOVER_FREUND_KEY === PUSHOVER_USER_KEY) {
+    print("STOPP: Eigenen User Key des Kumpels als zweiten Empfaenger eintragen.");
+    return;
+  }
+  BLE.Scanner.Subscribe(empfangen);
+  let scan = BLE.Scanner.Start({
+    duration_ms: BLE.Scanner.INFINITE_SCAN,
+    active: false
+  });
+  if (!scan) {
+    print("STOPP: Bluetooth-Scan konnte nicht gestartet werden. Bluetooth pruefen.");
+    return;
+  }
+  Timer.set(5000, true, pruefen);
+  Timer.set(5000, true, statusAusgeben);
+  print("Taegliche Aktivzeit:", ZEITFENSTER_NUTZEN ? AKTIV_VON + " bis " + AKTIV_BIS : "rund um die Uhr");
+  print("Laufende Alarmketten werden auch nach Ende der Aktivzeit weitergefuehrt.");
+  zeitfensterPruefen();
+  print("Flur-Test gestartet. Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
+  print("Quittierungsfrist:", QUITTIER_MINUTEN, "Minuten. Abfrage alle", POLL_SEKUNDEN, "Sekunden.");
+  print("Zweite Alarmstufe aktiv. Quittierungsfrist fuer deinen Kumpel:", FREUND_QUITTIER_MINUTEN, "Minuten.");
+  print("Bitte einmal am Sensor vorbeigehen, dann den Flur verlassen.");
+  print("Countdown startet nach der auswertbaren Meldung 'keine Bewegung'.");
+  print("Alarmton:", ALARM_TON === "" ? "Standardton" : ALARM_TON);
+  print("Anruf-Link fuer deinen Kumpel:", TELEFON_KLAUS === "" ? "aus" : "aktiv");
+  print("Quittierungszeit wird in der eingestellten Geraetezeitzone protokolliert.");
+}
+
+// ============== ZUSAETZLICHE STATUSANZEIGE ==============
+// Restzeiten alle 60 Sekunden; Zustandswechsel beim naechsten 5-Sekunden-Takt.
+let letzterLogZustand = "";
+let naechstesStatusLog = 0;
+
+function restzeitText(sekunden) {
+  let rest = Math.max(0, Math.ceil(sekunden));
+  return Math.floor(rest / 60) + " Min " + (rest % 60) + " Sek";
+}
+
+function statusAusgeben() {
+  zeitfensterPruefen();
+  let zeit = jetzt();
+  let zustand = "";
+  let text = "";
+  if (alarmStufe !== 0) {
+    let wer = alarmStufe === 1 ? "du" : "dein Kumpel";
+    if (!angenommen) {
+      zustand = "VERSAND" + alarmStufe;
+      text = "Alarmstufe " + alarmStufe + ": Empfaenger " + wer +
+        ". Pushover-Annahme noch nicht bestaetigt. Versandversuche: " + versuche +
+        ". Rest bis zur technischen Frist: " + restzeitText(quittFrist - zeit);
+    } else if (receipt === "") {
+      zustand = "UNBEKANNT" + alarmStufe;
+      text = "Alarmstufe " + alarmStufe + ": Alarmkennung fehlt. Quittierung unbekannt." +
+        " Rest bis zur Entscheidung: " + restzeitText(quittFrist - zeit);
+    } else {
+      zustand = "QUITTIERUNG" + alarmStufe;
+      text = "Alarmstufe " + alarmStufe + ": Warte auf Quittierung (" + wer +
+        "). Verbleibend: " + restzeitText(quittFrist - zeit);
+    }
+  } else if (zeitStatus === -1) {
+    zustand = "UHRZEIT";
+    text = "Uhrzeit nicht synchronisiert. Neue Alarme pausiert; Geraetezeit/SNTP pruefen.";
+  } else if (zeitStatus === 0) {
+    zustand = "RUHEPAUSE";
+    text = "Ruhepause. Aktiv von " + AKTIV_VON + " bis " + AKTIV_BIS + ". Kein Countdown fuer neue Alarme.";
+  } else if (bewegung === -1) {
+    zustand = "SENSOR";
+    text = "Warte auf auswertbare Sensormeldung. Noch kein Inaktivitaets-Timer gestartet.";
+  } else if (bewegung === 1) {
+    zustand = "BEWEGUNG";
+    text = "Letzter Sensorstatus: Bewegung erkannt. Countdown beginnt nach Meldung 'keine Bewegung'.";
+  } else if (fertig) {
+    zustand = "BEARBEITET";
+    text = "Ruhephase bereits bearbeitet. Kein weiterer Alarm bis zur naechsten Bewegung.";
+  } else if (ruheSeit !== null) {
+    zustand = "COUNTDOWN";
+    text = "Timer bis zur ersten Push-Nachricht laeuft. Verbleibend: " +
+      restzeitText(INAKTIV_MINUTEN * 60 - (zeit - ruheSeit));
+  }
+  if (zustand !== letzterLogZustand || zeit >= naechstesStatusLog) {
+    print("[STATUS] " + text);
+    letzterLogZustand = zustand;
+    naechstesStatusLog = zeit + LOG_INTERVALL_SEKUNDEN;
+  }
+}
+
+starten();

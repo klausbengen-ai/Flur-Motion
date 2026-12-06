@@ -1,0 +1,11 @@
+# Lokale Zugangsdaten und generierte Dateien
+.env
+.env.*
+*.local.json
+Flurwache_Einstellungen*.json
+Shelly_Flur_Alarm*.js
+Shelly_Sicherung_Skript_*.js
+node_modules/
+__pycache__/
+.DS_Store
+Thumbs.db
