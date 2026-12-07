@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 06.12.2026 · Version 1.1
+Stand: 07.12.2026 · Version 1.2
 
 ## Öffnen
 
@@ -125,6 +125,27 @@ Browser können die Verbindung zum Heimnetz blockieren. Diese Beschränkung wird
 nicht umgangen. Das Erstellen und Kopieren des Skripts ist davon unabhängig.
 Bei einer blockierten Verbindung den Weg über den Shelly-Editor verwenden.
 
+## Wenn Script.Create mit einem Gerätefehler abbricht
+
+Eine erfolgreiche Verbindung bedeutet, dass der Shelly erreichbar ist. `Script.Create`
+legt ein **zusätzliches** Skript an. Zum Aktualisieren im Feld **Zielskript auf dem
+Shelly** ausdrücklich das bereits vorhandene Flur-Alarmskript auswählen und danach
+**Übertragung vorbereiten** anklicken. Ein unbekanntes anderes Skript nicht ersetzen.
+Es muss dafür kein Skript gelöscht und kein Werksreset durchgeführt werden.
+
+Ab Version 1.2 zeigt das Protokoll neben der Fehlernummer auch den vom Gerät
+mitgelieferten Erklärungstext. Pushover-Schlüssel und Gerätekennwort werden darin
+maskiert. Die Nummer `-106` allein reicht hier nicht für eine gesicherte Diagnose;
+einen Speicherfehler daraus abzuleiten wäre nicht belegt. Bei erneutem Fehler die
+vollständige neue Protokollzeile zur Diagnose verwenden.
+
+Beim Anlegen prüft die Anwendung die Skriptliste erneut. Ein identischer bereits
+vorhandener Name wird vor dem Anlegen beanstandet. Dann das bestehende Flur-Skript
+gezielt auswählen oder für ein zusätzliches Skript einen anderen Namen eintragen.
+Dies verhindert Namenskonflikte, erklärt aber nicht automatisch jeden Gerätefehler.
+Nach einer abgelehnten `Script.Create`-Anfrage liest die Anwendung nur die Liste neu;
+sie ersetzt kein anderes Skript und wiederholt das Anlegen nicht automatisch.
+
 ## Einstellungen sichern
 
 **Einstellungen speichern** erstellt eine lokale JSON-Datei. Standardmäßig werden
@@ -169,6 +190,10 @@ Das erzeugte Standardskript hat zusätzlich zehn simulierte Alarmprüfungen im
 24-Stunden-Modus bestanden. 16 weitere Zeitfenster-Szenarien prüfen Tages- und
 Nachtgrenzen, Mitternacht, morgendlichen Neustart des Timers, unklare Gerätezeit
 und die Fortführung bereits laufender Alarmketten.
+Für Version 1.2 wurden zusätzlich sechs simulierte Fehlerszenarien geprüft: bestehender
+Name, nachträglich auftretender Namenskonflikt, abgelehntes Anlegen ohne weitere
+Schreibzugriffe, maskierte Fehlermeldungen, fehlender/langer Fehlertext und gezieltes
+Aktualisieren ohne `Script.Create`.
 Es wurden keine echten Geräte verändert, Pushover-Nachrichten gesendet oder Anrufe
 ausgelöst. Die Browser-Vorschau konnte hier nicht geöffnet werden. Eine visuelle
 Prüfung und der echte lokale Netzwerkzugriff sind daher noch bei dir vorzunehmen.
@@ -176,6 +201,7 @@ Prüfung und der echte lokale Netzwerkzugriff sind daher noch bei dir vorzunehme
 ## Technische Quellen
 
 - Shelly Script-API: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/
+- Shelly Fehlercodes: https://shelly-api-docs.shelly.cloud/gen2/General/CommonErrors/
 - Shelly Anmeldung: https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/
 - Shelly Gerätezeit: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Sys/
 - Shelly RPC: https://shelly-api-docs.shelly.cloud/gen2/General/RPCChannels/
