@@ -20,6 +20,14 @@ muss der Browser die Steckdose im eigenen Netzwerk erreichen dürfen. Von einer
 extern gehosteten HTTPS-Seite kann die Verbindung zum lokalen Gerät eingeschränkt
 sein. In diesem Fall die Datei lokal öffnen oder den Shelly-Editor verwenden.
 
+## Vorhandenes Skript aktualisieren
+
+Bei der direkten Übertragung unter **Zielskript auf dem Shelly** das vorhandene
+Flur-Alarmskript auswählen. **Neues Skript anlegen** erstellt ein zusätzliches
+Skript. Version 1.2 zeigt den erklärenden Gerätefehlertext an und prüft beim
+Anlegen auf einen bereits vergebenen Skriptnamen. Bei einem Fehler wird kein
+anderes Skript automatisch ersetzt. Siehe [Fehlerbehebung](docs/Einrichtung.md#wenn-scriptcreate-mit-einem-gerätefehler-abbricht).
+
 ## Funktionen und Voreinstellungen
 
 | Einstellung | Vorgabe |
@@ -87,7 +95,8 @@ und simulierten HTTP-Aufrufen. `python3 tools/check_project.py` prüft, dass die
 Vorlagen übereinstimmen und keine bekannten privaten Werte enthalten sind.
 
 Die ursprüngliche Einrichtung wurde zusätzlich mit 40 simulierten DOM-/Geräte-
-Prüfungen und zehn Alarmabläufen getestet. Die GitHub-Fassung verwendet leere
+Prüfungen und zehn Alarmabläufen getestet. Für Version 1.2 wurden zusätzlich
+sechs Fehlerszenarien der Übertragung simuliert. Die GitHub-Fassung verwendet leere
 persönliche Eingaben; die echte Geräteverbindung und die Telefon-Bedienung
 müssen nach Einrichtung vor Ort getestet werden.
 
@@ -100,4 +109,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 06.12.2026 · Anwendung 1.1.
+Stand: 07.12.2026 · Anwendung 1.2.
