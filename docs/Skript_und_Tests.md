@@ -68,6 +68,41 @@ und auf den Shelly übertragen. Nur die HTML-Datei zu ersetzen verändert das be
 laufende Skript auf der Steckdose nicht. Ein laufender Alarm sollte vor dem manuellen
 Skriptwechsel abgeschlossen werden; ein Neustart verliert die gespeicherte Alarmkennung.
 
+## Wiederkehrende Prüfung nach deiner Quittierung – Version 1.3
+
+Deine bestätigte Quittierung beendet die aktuelle Alarmkette und beginnt bei
+bekanntem Sensorstatus **Keine Bewegung** die volle eingestellte Wartezeit neu.
+Dafür ist keine neue Bewegung erforderlich. Bei 120 Minuten kommt nach weiteren
+120 Minuten ohne Bewegung erneut dein Alarm. Dies wiederholt sich nach jeder
+eigenen Quittierung. Der Wert wird aus der normalen Inaktivitätszeit übernommen;
+eine zweite Zeitangabe ist nicht erforderlich.
+
+Die neue Frist beginnt, wenn der Shelly die Quittierung bei Pushover erfolgreich
+abgerufen hat. Daher können Abfrageintervall, Prüftakt und Antwortzeit zwischen
+deinem Tippen und dem Start des neuen Timers liegen. Beispiel: Bestätigung im
+Shelly um 12:00 Uhr, 120 Minuten Wartezeit → nächster Alarm ungefähr um 14:00 Uhr.
+Im Protokoll erscheint `[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit: 120 Minuten.`
+
+Bewegung setzt den Countdown weiterhin zurück. Steht der Sensor bei deiner
+Quittierung auf Bewegung oder ist sein Zustand unbekannt, wartet das Skript
+zuerst auf eine auswertbare Meldung **Keine Bewegung**. Wiederholte Meldungen
+**Keine Bewegung** verschieben einen bereits laufenden Timer nicht.
+
+Die Aktivzeit bleibt maßgeblich: Nachts werden keine neuen Alarmketten begonnen.
+Ein Countdown, der die Nachtgrenze erreicht, wird verworfen; zur nächsten Aktivzeit
+beginnt bei bekanntem Ruhezustand die volle Wartezeit neu. Eine laufende Kette wird
+weiterhin abgeschlossen. Ohne gültige Gerätezeit pausiert ein neuer Countdown.
+
+Die Quittierung deines Kumpels bestätigt die Übernahme der Kontaktaufnahme und
+startet diesen neuen Selbstprüfungs-Timer **nicht**. Bei fehlender oder unbekannter
+eigener Quittierung bleibt die Weiterleitung an ihn bestehen. Ohne neue Bewegung
+bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erledigt.
+
+**Installation:** Neue HTML-Anwendung öffnen, bisherige Einstellungen laden oder
+übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
+Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
+Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
 ## Erwarteter Testablauf
 
 - Erst erscheint `Bewegung im Flur`.
@@ -80,6 +115,8 @@ Skriptwechsel abgeschlossen werden; ein Neustart verliert die gespeicherte Alarm
   Nach Ablauf ohne Quittierung endet die Wiederholung. Die Nachricht bleibt sichtbar,
   bietet danach aber keine Quittierung mehr an.
 - Wenn du rechtzeitig quittierst, endet die Alarmkette ohne Benachrichtigung des Kumpels.
+  Bei bekanntem Ruhezustand beginnt sofort die volle eingestellte Wartezeit neu,
+  auch ohne eine neue Bewegung. Aktivzeit und Gerätezeit bleiben maßgeblich.
 - Wenn du nicht quittierst, wird der eingetragene zweite Empfaenger benachrichtigt.
   Er bekommt einen eigenen Alarm mit eigener Alarmkennung und eigener Quittierungsfrist.
 - Ist die Abfrage deiner Quittierung am Fristende nicht moeglich oder fehlt die Alarmkennung,
@@ -95,8 +132,9 @@ Skriptwechsel abgeschlossen werden; ein Neustart verliert die gespeicherte Alarm
   Prueftakt und eine HTTP-Antwortzeit verschieben.
 - Die Konsole bestaetigt, dass Pushover die Nachricht angenommen hat. Das beweist noch nicht,
   dass sie auf dem Telefon sichtbar ist; dies direkt auf dem Telefon kontrollieren.
-- Pro Ruhephase wird eine Alarmkette gestartet: zuerst an dich, gegebenenfalls danach an
-  deinen Kumpel. Die Wiederholungen des jeweiligen Alarms uebernimmt Pushover.
+- Je Alarmkette wird zuerst an dich und gegebenenfalls danach an deinen Kumpel gesendet.
+  Deine Quittierung erlaubt nach voller Wartezeit eine neue Kette ohne Bewegung.
+  Die Wiederholungen innerhalb eines einzelnen Alarms uebernimmt Pushover.
 - Neue Bewegung setzt die Ueberwachung zurueck. Nach der naechsten Ruhephase beginnt sie erneut.
   Ein bereits gesendeter Alarm wird trotzdem bis zum Abschluss weiter abgefragt;
   solange die Kette laeuft, legt der Shelly keine zweite, parallele Alarmkette an.
@@ -119,7 +157,8 @@ Bewegungs-, Versand- und Quittierungsereignisse werden weiterhin sofort protokol
 - In der Ruhephase: verbleibende Minuten und Sekunden bis zur ersten Push-Nachricht.
 - Waehrend eines Alarms: Empfaenger/Stufe und verbleibende Quittierungsfrist.
 - Bei technischen Versandproblemen: Anzahl der Versuche und verbleibende technische Frist.
-- Nach einer bereits bearbeiteten Ruhephase: Hinweis auf das Warten auf neue Bewegung.
+- Nach eigener Quittierung: Neustart-Meldung und neuer Countdown.
+- Nach Abschluss der zweiten Stufe: Hinweis auf das Warten auf neue Bewegung.
 
 Es wird kein Schluessel in diese Statusausgaben geschrieben. Der Log-Intervallwert
 bestimmt die Anzeige und veraendert weder Ruhezeit noch Quittierungsfristen oder Versand.
@@ -222,7 +261,7 @@ Quelle zu eigenen Toenen: https://blog.pushover.net/posts/2021/3/custom-sounds
 
 Zeitfenster-Erweiterung am 06.12.2026: täglich 08:00 bis 22:00 Uhr, vom Benutzer
 gewählte Fortführung laufender Ketten und volle neue Wartezeit zu Beginn der Aktivzeit.
-16 simulierte Zeitfenster-Szenarien, 40 Prüfungen der HTML-Anwendung und zehn
+25 simulierte Zeitfenster- und Quittierungs-Szenarien, 40 Prüfungen der HTML-Anwendung und zehn
 simulierte Alarmprüfungen im 24-Stunden-Modus bestanden. Es wurden keine echten
 Geräte verändert oder Nachrichten versendet.
 Quelle zur Gerätezeit: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Sys/
