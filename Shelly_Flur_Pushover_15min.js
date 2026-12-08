@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.3 / 08.12.2026
+// Version 1.4 / 08.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -17,6 +17,7 @@ let PUSHOVER_USER_KEY = "USER_KEY_EINTRAGEN";
 let PUSHOVER_FREUND_KEY = "FREUND_USER_KEY_EINTRAGEN";
 let SENSOR_MAC = "aa:bb:cc:dd:ee:ff";
 let TELEFON_KLAUS = ""; // Anruf-Link nur fuer deinen Kumpel
+let SIRENE_NUTZEN = false; // Lokaler Ausgang 0: EIN nach erster Frist, AUS bei Quittierung
 let ALARM_TON = "Alarm"; // Leer lassen fuer den Standardton
 let LOG_INTERVALL_SEKUNDEN = 60;
 let ZEITFENSTER_NUTZEN = true; // false: rund um die Uhr aktiv
@@ -40,6 +41,16 @@ let verschluesseltGemeldet = false;
 let receipt = "";
 let abfrageAb = 0;
 let quittFrist = 0;
+let sireneBeauftragt = false;
+let sireneZiel = null;
+let sireneSchaltet = false;
+let sireneVersuchAb = 0;
+let eigeneReceipt = "";
+let eigeneAbfrageAb = 0;
+let eigeneGueltigBis = 0;
+let abbruchReceipt = "";
+let abbruchVersuche = 0;
+let abbruchAb = 0;
 let zeitStatus = -2; // -2: noch nicht geprueft, -1: Uhr unklar, 0: Pause, 1: aktiv
 let zeitfensterKennung = null;
 
@@ -178,6 +189,98 @@ function nachEigenerQuittierung() {
   }
 }
 
+// Der Schaltausgang wird ausschliesslich nach einer Alarm-Eskalation benutzt.
+function sireneAnfordern(an) {
+  if (!SIRENE_NUTZEN || (!an && !sireneBeauftragt)) return;
+  if (an) sireneBeauftragt = true;
+  sireneZiel = an;
+  sireneVersuchAb = jetzt();
+  print("[SIRENE] Schaltausgang 0:", an ? "Einschalten angefordert." : "Ausschalten nach Quittierung angefordert.");
+  sirenePruefen();
+}
+
+function sirenePruefen() {
+  if (sireneZiel === null || sireneSchaltet || jetzt() < sireneVersuchAb) return;
+  let ziel = sireneZiel;
+  sireneSchaltet = true;
+  Shelly.call("Switch.Set", {id: 0, on: ziel}, function(result, errorCode) {
+    sireneSchaltet = false;
+    if (errorCode === 0) {
+      print("[SIRENE] Schaltbefehl bestaetigt:", ziel ? "EIN. Bleibt bis zur Quittierung an." : "AUS.");
+      if (sireneZiel === ziel) {
+        sireneZiel = null;
+        if (!ziel) sireneBeauftragt = false;
+      }
+    } else {
+      print("[SIRENE] Schaltbefehl fehlgeschlagen. RPC-Code:", errorCode, "Erneuter Versuch in 10 Sekunden.");
+      if (sireneZiel === ziel) sireneVersuchAb = jetzt() + 10;
+    }
+  });
+}
+
+function wiederholungAbbrechen() {
+  if (abbruchReceipt === "" || jetzt() < abbruchAb) return false;
+  sendet = true;
+  let kennung = abbruchReceipt;
+  abbruchVersuche += 1;
+  Shelly.call("HTTP.POST", {
+    url: "https://api.pushover.net/1/receipts/" + kennung + "/cancel.json",
+    content_type: "application/json", timeout: 15,
+    body: JSON.stringify({token: PUSHOVER_APP_TOKEN})
+  }, function(result, errorCode) {
+    sendet = false;
+    if (abbruchReceipt !== kennung) return;
+    if (httpAntwort(result, errorCode) !== null) {
+      print("[PUSHOVER] Wiederholungen des anderen Alarms beendet. Dies ist keine Quittierung.");
+      abbruchReceipt = "";
+    } else if (abbruchVersuche >= 3) {
+      print("[PUSHOVER] Abbruch der anderen Wiederholungen nicht bestaetigt. Diese koennen bis zum Ablauf weiterlaufen.");
+      abbruchReceipt = "";
+    } else abbruchAb = jetzt() + 10;
+  });
+  return true;
+}
+
+function quittiertBeenden(eigen, antwort) {
+  quittierungDetails(antwort);
+  let andere = eigen ? (alarmStufe === 2 ? receipt : "") : eigeneReceipt;
+  if (gueltigerSchluessel(andere)) {
+    abbruchReceipt = andere;
+    abbruchVersuche = 0;
+    abbruchAb = jetzt();
+  }
+  print(eigen ? "Du hast quittiert. Alarmkette beendet." :
+    "Dein Kumpel hat quittiert: Kontaktaufnahme uebernommen.");
+  alarmStufe = 0;
+  receipt = "";
+  eigeneReceipt = "";
+  sireneAnfordern(false);
+  if (eigen) nachEigenerQuittierung();
+}
+
+function eigeneQuittierungNachholen() {
+  let kennung = eigeneReceipt;
+  sendet = true;
+  Shelly.call("HTTP.GET", {
+    url: "https://api.pushover.net/1/receipts/" + kennung + ".json?token=" + PUSHOVER_APP_TOKEN,
+    timeout: 15
+  }, function(result, errorCode) {
+    sendet = false;
+    if (eigeneReceipt !== kennung) return;
+    let antwort = httpAntwort(result, errorCode);
+    if (antwort !== null && antwort.acknowledged === 1) {
+      print("[QUITTIERUNG] Deine nachtraegliche Quittierung wurde erkannt.");
+      quittiertBeenden(true, antwort);
+    } else if ((antwort !== null && antwort.expired === 1) || jetzt() >= eigeneGueltigBis + 30) {
+      eigeneReceipt = "";
+      print("[QUITTIERUNG] Deine verlaengerte Nachricht ist abgelaufen. Sirene bleibt ohne andere Quittierung an; ggf. manuell ausschalten.");
+    } else {
+      eigeneAbfrageAb = jetzt() + POLL_SEKUNDEN;
+      if (antwort === null) print("[QUITTIERUNG] Nachtraegliche eigene Abfrage fehlgeschlagen; Sirene bleibt unveraendert.");
+    }
+  });
+}
+
 function fristMinuten() {
   return alarmStufe === 1 ? QUITTIER_MINUTEN : FREUND_QUITTIER_MINUTEN;
 }
@@ -196,9 +299,15 @@ function stufeStarten(stufe, grund) {
 function offenBeenden(grund) {
   print("Alarmstufe", alarmStufe, ":", grund);
   if (alarmStufe === 1) {
+    if (SIRENE_NUTZEN) {
+      eigeneReceipt = receipt;
+      eigeneAbfrageAb = jetzt() + POLL_SEKUNDEN;
+      sireneAnfordern(true);
+    }
     stufeStarten(2, grund);
   } else {
     print("Zweite Alarmstufe bleibt ungeklaert. Keine weitere automatische Alarmstufe.");
+    if (sireneBeauftragt) print("[SIRENE] Keine Quittierung. Sirene bleibt an; nach Ablauf beider Nachrichten manuell ausschalten.");
     alarmStufe = 0;
     receipt = "";
   }
@@ -287,7 +396,9 @@ function nachrichtSenden() {
     user: empfaenger,
     priority: 2,
     retry: 60,
-    expire: fristMinuten() * 60,
+    // Eigene Quittierung bleibt bei Sirenenbetrieb auch nach Eskalation moeglich.
+    expire: SIRENE_NUTZEN && alarmStufe === 1 ?
+      Math.min(10800, (QUITTIER_MINUTEN + FREUND_QUITTIER_MINUTEN) * 60 + 60) : fristMinuten() * 60,
     title: alarmStufe === 1 ? "Flur: Bitte quittieren" : "Klaus: Bitte Kontakt aufnehmen",
     message: text
   };
@@ -309,6 +420,7 @@ function nachrichtSenden() {
     if (antwort !== null) {
       angenommen = true;
       quittFrist = jetzt() + fristMinuten() * 60;
+      if (alarmStufe === 1) eigeneGueltigBis = jetzt() + nachricht.expire;
       if (gueltigerSchluessel(antwort.receipt)) {
         receipt = antwort.receipt;
         abfrageAb = jetzt() + POLL_SEKUNDEN;
@@ -345,22 +457,19 @@ function quittierungPruefen() {
     if (receipt !== dieseReceipt) return;
     let antwort = httpAntwort(result, errorCode);
     if (antwort !== null && antwort.acknowledged === 1) {
-      quittierungDetails(antwort);
-      let eigeneQuittierung = alarmStufe === 1;
-      if (eigeneQuittierung) {
-        print("Du hast quittiert. Keine Nachricht an deinen Kumpel.");
-      } else {
-        print("Dein Kumpel hat quittiert: Kontaktaufnahme uebernommen.");
-      }
-      alarmStufe = 0;
-      receipt = "";
-      if (eigeneQuittierung) nachEigenerQuittierung();
+      quittiertBeenden(alarmStufe === 1, antwort);
       return;
     }
     if (antwort !== null && antwort.acknowledged === 0 && antwort.expired === 1) {
       offenBeenden(alarmStufe === 1 ?
         "Klaus hat innerhalb der Frist nicht quittiert." :
         "Dein Kumpel hat innerhalb der Frist nicht quittiert.");
+      return;
+    }
+    // Die lokale Eskalationsfrist bleibt trotz laengerer eigener Pushover-Gueltigkeit bestehen.
+    if (SIRENE_NUTZEN && alarmStufe === 1 && jetzt() >= quittFrist &&
+        antwort !== null && antwort.acknowledged === 0) {
+      offenBeenden("Klaus hat innerhalb der Frist nicht quittiert.");
       return;
     }
     let offen = antwort !== null && antwort.acknowledged === 0 && antwort.expired === 0;
@@ -381,8 +490,17 @@ function quittierungPruefen() {
 
 function pruefen() {
   zeitfensterPruefen();
+  // Lokale Schaltung und Wiederholungsversuche brauchen keine Internetverbindung.
+  sirenePruefen();
   if (sendet) return;
   let zeit = jetzt();
+  if (wiederholungAbbrechen()) return;
+  let freundVersandFaellig = alarmStufe === 2 && !angenommen &&
+    versuche < MAX_VERSUCHE && zeit >= naechsterVersuch && zeit < quittFrist;
+  if (eigeneReceipt !== "" && zeit >= eigeneAbfrageAb && !freundVersandFaellig) {
+    eigeneQuittierungNachholen();
+    return;
+  }
   // Eine laufende Alarmkette hat Vorrang vor einem neuen Ruhezeit-Alarm.
   if (alarmStufe !== 0) {
     if (receipt !== "") {
@@ -396,6 +514,8 @@ function pruefen() {
     }
     return;
   }
+  // Keine neue Kette parallel zur noch quittierbaren eigenen Vorstufe.
+  if (eigeneReceipt !== "") return;
   if (zeitStatus !== 1 || bewegung !== 0 || ruheSeit === null || fertig) return;
   if (zeit - ruheSeit < INAKTIV_MINUTEN * 60) return;
   fertig = true;
@@ -404,6 +524,11 @@ function pruefen() {
 }
 
 function starten() {
+  if (typeof SIRENE_NUTZEN !== "boolean") {
+    print("STOPP: SIRENE_NUTZEN muss true oder false sein.");
+    return;
+  }
+  if (SIRENE_NUTZEN) print("[SIRENE] Aktiv: lokaler Ausgang 0 nach erster Frist EIN, bei eigener oder Kumpel-Quittierung AUS. Ohne Quittierung bleibt er an.");
   if (typeof ZEITFENSTER_NUTZEN !== "boolean") {
     print("STOPP: ZEITFENSTER_NUTZEN muss true oder false sein.");
     return;
