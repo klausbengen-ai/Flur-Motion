@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 07.12.2026 · Version 1.2
+Stand: 08.12.2026 · Version 1.3
 
 ## Öffnen
 
@@ -72,6 +72,41 @@ Einstellungen bei Bedarf laden, die Aktivzeiten prüfen, das Skript neu erstelle
 und auf den Shelly übertragen. Nur die HTML-Datei zu ersetzen verändert das bereits
 laufende Skript auf der Steckdose nicht. Ein laufender Alarm sollte vor dem manuellen
 Skriptwechsel abgeschlossen werden; ein Neustart verliert die gespeicherte Alarmkennung.
+
+## Wiederkehrende Prüfung nach deiner Quittierung – Version 1.3
+
+Deine bestätigte Quittierung beendet die aktuelle Alarmkette und beginnt bei
+bekanntem Sensorstatus **Keine Bewegung** die volle eingestellte Wartezeit neu.
+Dafür ist keine neue Bewegung erforderlich. Bei 120 Minuten kommt nach weiteren
+120 Minuten ohne Bewegung erneut dein Alarm. Dies wiederholt sich nach jeder
+eigenen Quittierung. Der Wert wird aus der normalen Inaktivitätszeit übernommen;
+eine zweite Zeitangabe ist nicht erforderlich.
+
+Die neue Frist beginnt, wenn der Shelly die Quittierung bei Pushover erfolgreich
+abgerufen hat. Daher können Abfrageintervall, Prüftakt und Antwortzeit zwischen
+deinem Tippen und dem Start des neuen Timers liegen. Beispiel: Bestätigung im
+Shelly um 12:00 Uhr, 120 Minuten Wartezeit → nächster Alarm ungefähr um 14:00 Uhr.
+Im Protokoll erscheint `[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit: 120 Minuten.`
+
+Bewegung setzt den Countdown weiterhin zurück. Steht der Sensor bei deiner
+Quittierung auf Bewegung oder ist sein Zustand unbekannt, wartet das Skript
+zuerst auf eine auswertbare Meldung **Keine Bewegung**. Wiederholte Meldungen
+**Keine Bewegung** verschieben einen bereits laufenden Timer nicht.
+
+Die Aktivzeit bleibt maßgeblich: Nachts werden keine neuen Alarmketten begonnen.
+Ein Countdown, der die Nachtgrenze erreicht, wird verworfen; zur nächsten Aktivzeit
+beginnt bei bekanntem Ruhezustand die volle Wartezeit neu. Eine laufende Kette wird
+weiterhin abgeschlossen. Ohne gültige Gerätezeit pausiert ein neuer Countdown.
+
+Die Quittierung deines Kumpels bestätigt die Übernahme der Kontaktaufnahme und
+startet diesen neuen Selbstprüfungs-Timer **nicht**. Bei fehlender oder unbekannter
+eigener Quittierung bleibt die Weiterleitung an ihn bestehen. Ohne neue Bewegung
+bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erledigt.
+
+**Installation:** Neue HTML-Anwendung öffnen, bisherige Einstellungen laden oder
+übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
+Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
+Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
 
 ## Skript erstellen und kopieren
 
@@ -170,7 +205,8 @@ diese sind dann neu einzutragen. Es gibt keine automatische Speicherung im Brows
   Bei Quittierung werden die von Pushover gelieferten Angaben zu Person, Gerät
   und tatsächlichem Zeitpunkt ergänzt. Gerätezeitzone auf Europe/Berlin prüfen.
 - Neue Bewegung erlaubt einen neuen Ruhezeit-Zyklus. Eine laufende Alarmkette wird
-  durch Bewegung nicht quittiert. Pro ununterbrochener Ruhephase gibt es eine Kette.
+  durch Bewegung nicht quittiert. Deine eigene bestätigte Quittierung startet
+  die volle Wartezeit neu; der Abschluss der zweiten Stufe wartet weiterhin auf Bewegung.
 
 Das Einrichtungsprotokoll der HTML-Anwendung zeigt Verbindungs- und Übertragungs-
 schritte. Bewegungs- und Alarmmeldungen stehen weiterhin in der Shelly-Konsole.
@@ -187,9 +223,11 @@ Die HTML-Struktur und JavaScript-Syntax wurden geprüft. 40 Prüfungen mit simul
 DOM und simuliertem Shelly bestätigen Eingabeprüfung, Code-Erstellung, Datenexport,
 Kennwort-Anmeldung, Übertragung, Code-Rückprüfung und Wiederherstellung bei Fehlern.
 Das erzeugte Standardskript hat zusätzlich zehn simulierte Alarmprüfungen im
-24-Stunden-Modus bestanden. 16 weitere Zeitfenster-Szenarien prüfen Tages- und
+24-Stunden-Modus bestanden. 25 Zeitfenster- und Quittierungs-Szenarien prüfen Tages- und
 Nachtgrenzen, Mitternacht, morgendlichen Neustart des Timers, unklare Gerätezeit
-und die Fortführung bereits laufender Alarmketten.
+und die Fortführung bereits laufender Alarmketten. Dazu gehören neun neue
+Szenarien für den erneuten Countdown nach eigener Quittierung, darunter wiederholte
+120-Minuten-Intervalle ohne Bewegung und Nachtgrenzen.
 Für Version 1.2 wurden zusätzlich sechs simulierte Fehlerszenarien geprüft: bestehender
 Name, nachträglich auftretender Namenskonflikt, abgelehntes Anlegen ohne weitere
 Schreibzugriffe, maskierte Fehlermeldungen, fehlender/langer Fehlertext und gezieltes
