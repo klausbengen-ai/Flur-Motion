@@ -5,22 +5,26 @@ const source=fs.readFileSync(path.join(__dirname,'..','Shelly_Flur_Pushover_15mi
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS '+name);}
 function boot(iso,opts={}){
- let wall=Date.parse(iso)/1000,uptime=0,clock=true,pending=[],calls=[],logs=[],timers=[];
+ let wall=Date.parse(iso)/1000,uptime=0,clock=true,pending=[],calls=[],logs=[],timers=[],relay=false,switchPending=[];
+ const switchErrors=[...(opts.switchErrors||[])];
+ function switchReply(item,error=0){const was_on=relay;if(!error)relay=item.args.on;item.callback({was_on},error);}
  let code=source.replace('APP_TOKEN_EINTRAGEN','A'.repeat(30)).replace('USER_KEY_EINTRAGEN','B'.repeat(30));
  for(const [name,value] of Object.entries(opts))code=code.replace(new RegExp('^let '+name+' = [^\\n]*;[^\\n]*$','m'),'let '+name+' = '+JSON.stringify(value)+';');
  const c=vm.createContext({print:(...x)=>logs.push(x.join(' ')),
- Shelly:{getComponentStatus:()=>{const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});pending.push(callback);}},
+ Shelly:{getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
  Timer:{set:(...args)=>{timers.push(args);return timers.length;}},BLE:{Scanner:{SCAN_RESULT:1,INFINITE_SCAN:-1,Subscribe:()=>{},Start:()=>true}}});
  vm.runInContext('String.prototype.at=function(i){return this.charCodeAt(i);};',c);vm.runInContext(code,c);
  const ev=expr=>vm.runInContext(expr,c);
  function noMotion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x00"}});');}
  function motion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x01"}});');}
  function advance(sec){for(let left=sec;left>0;){const step=Math.min(5,left);left-=step;wall+=step;uptime+=step;ev('pruefen();statusAusgeben();');}}
- function reply(data,error=0,code=200){const cb=pending.shift();assert(cb,'expected pending HTTP');cb({code,body:JSON.stringify(data)},error);}
+ function reply(data,error=0,code=200){const item=pending.shift();assert(item,'expected pending HTTP');item.callback({code,body:JSON.stringify(data)},error);}
  function setClock(valid){clock=valid;ev('pruefen();statusAusgeben();');}
  function jump(iso){wall=Date.parse(iso)/1000;ev('pruefen();statusAusgeben();');}
- return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,get pending(){return pending.length;}};
+ return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,replySwitch:(error=0)=>{const item=switchPending.shift();assert(item);switchReply(item,error);},get relay(){return relay;},get nextHTTP(){return pending[0];},get pending(){return pending.length;}};
 }
+module.exports={boot};
+if(require.main===module){
 test('No new alarm during night; explicit pause logs',()=>{const s=boot('2026-12-06T23:00:00+01:00');s.noMotion();s.advance(3600);assert.equal(s.calls.length,0);assert.equal(s.ev('ruheSeit'),null);assert(s.logs.some(x=>x.includes('Ruhepause')));});
 test('Morning starts full 15 minutes using known idle sensor state',()=>{const s=boot('2026-12-07T07:55:00+01:00');s.noMotion();s.advance(300);assert.equal(s.ev('ruheSeit'),300);s.advance(895);assert.equal(s.calls.length,0);s.advance(5);assert.equal(s.calls.length,1);assert.equal(s.calls[0].uptime,1200);});
 test('Idle time before 22:00 does not carry into next morning',()=>{const s=boot('2026-12-06T21:55:00+01:00');s.noMotion();s.advance(600);assert.equal(s.calls.length,0);s.jump('2026-12-07T08:00:00+01:00');const since=s.ev('ruheSeit');s.advance(895);assert.equal(s.calls.length,0);s.advance(5);assert.equal(s.calls.length,1);assert.equal(s.calls[0].uptime-since,900);});
@@ -84,3 +88,5 @@ test('Unconfirmed acknowledgement still escalates; friend acknowledgement does n
 });
 
 console.log('TOTAL '+checks+' schedule scenarios passed; no real network calls.');
+
+}
