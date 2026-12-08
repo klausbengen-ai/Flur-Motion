@@ -61,6 +61,21 @@ Ein optionaler Telefonlink in der zweiten Nachricht ersetzt keine Quittierung.
 Für eigene Pushover-Töne muss der App-Token zum Konto gehören, in dem der Ton
 hochgeladen ist. Für iPhones darf eine eigene MP3 höchstens 30 Sekunden lang sein.
 
+## Optionale Sirene am lokalen Ausgang 0
+
+Seit Version 1.4 kann die Skript-Steckdose eine angeschlossene Sirene einschalten,
+sobald die erste Quittierungsfrist ohne bestätigte Quittierung endet. Die eigene
+nachträgliche Quittierung oder die Quittierung des zweiten Empfängers schaltet aus.
+Ohne Quittierung bleibt sie an; abgelaufene Nachrichten erfordern manuelles Ausschalten.
+Die Option ist in der öffentlichen Vorlage zunächst deaktiviert.
+
+Bei aktivierter Sirene bleibt die erste Nachricht länger quittierbar (Summe beider
+Fristen plus eine Minute, maximal drei Stunden); die lokale Weiterleitung erfolgt
+weiterhin nach der ersten Frist. Beide Kennungen werden abgefragt, Wiederholungen
+des anderen Alarms bei Quittierung abgebrochen. Die Anwendung prüft vor der
+Übertragung auf störende automatische Ein-/Ausschalt-Timer. Details und Grenzen
+stehen in der [Einrichtung](docs/Einrichtung.md#sirene-an-der-skript-steckdose--version-14).
+
 ## Eigene Daten
 
 Diese Projektfassung enthält keine persönlichen Pushover-Schlüssel,
@@ -93,6 +108,9 @@ Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei
 Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
 die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
 
+`node tests/siren.cjs` prüft 14 zusätzliche Sirenen-Szenarien mit simulierten
+Schaltbefehlen, Pushover-Antworten und Schaltfehlern.
+
 `node tests/schedule.cjs` prüft 25 Zeitfenster- und Quittierungs-Szenarien mit simuliertem Shelly
 und simulierten HTTP-Aufrufen. `python3 tools/check_project.py` prüft, dass die
 Vorlagen übereinstimmen und keine bekannten privaten Werte enthalten sind.
@@ -105,6 +123,7 @@ müssen nach Einrichtung vor Ort getestet werden.
 
 ## Quellen
 
+- [Shelly Switch API](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/)
 - [Shelly Script API](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/)
 - [Shelly Gerätezeit](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Sys/)
 - [Shelly Anmeldung](https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/)
@@ -112,4 +131,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 08.12.2026 · Anwendung 1.3.
+Stand: 08.12.2026 · Anwendung 1.4.
