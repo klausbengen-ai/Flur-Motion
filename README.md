@@ -42,7 +42,10 @@ anderes Skript automatisch ersetzt. Siehe [Fehlerbehebung](docs/Einrichtung.md#w
 
 Der Countdown beginnt mit der auswertbaren Sensormeldung **Keine Bewegung**,
 nach dem Sensor-Nachlauf. Bei der Quittierung des ersten Empfängers endet die
-Kette. Ohne bestätigte Quittierung wird der zweite Empfänger benachrichtigt.
+Kette. Seit Version 1.3 beginnt dann bei bekanntem Ruhezustand die volle Wartezeit
+neu, auch ohne neue Bewegung. Bei 120 Minuten folgt nach weiteren 120 Minuten
+der nächste eigene Alarm. Maßgeblich ist der erfolgreiche Abruf der Quittierung
+durch den Shelly; Aktivzeit und Nachtpause gelten weiterhin. Ohne bestätigte Quittierung wird der zweite Empfänger benachrichtigt.
 Dessen Quittierung bedeutet die Übernahme der Kontaktaufnahme. Eine dritte
 Alarmstufe ist nicht eingerichtet.
 
@@ -90,7 +93,7 @@ Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei
 Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
 die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
 
-`node tests/schedule.cjs` prüft 16 Zeitfenster-Szenarien mit simuliertem Shelly
+`node tests/schedule.cjs` prüft 25 Zeitfenster- und Quittierungs-Szenarien mit simuliertem Shelly
 und simulierten HTTP-Aufrufen. `python3 tools/check_project.py` prüft, dass die
 Vorlagen übereinstimmen und keine bekannten privaten Werte enthalten sind.
 
@@ -109,4 +112,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 07.12.2026 · Anwendung 1.2.
+Stand: 08.12.2026 · Anwendung 1.3.
