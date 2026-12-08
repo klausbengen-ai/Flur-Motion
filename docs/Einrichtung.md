@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 08.12.2026 · Version 1.3
+Stand: 08.12.2026 · Version 1.4
 
 ## Öffnen
 
@@ -108,6 +108,62 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
 
+## Sirene an der Skript-Steckdose – Version 1.4
+
+Die Option **Sirene an dieser Shelly-Steckdose verwenden** steuert ausschließlich
+Ausgang 0 der Steckdose, auf der das Skript läuft. Eine zweite Shelly-IP ist dafür
+nicht erforderlich. In der persönlichen Fassung ist die Option eingeschaltet;
+in der öffentlichen GitHub-Vorlage muss sie ausdrücklich aktiviert werden.
+Im Skript entspricht dies `SIRENE_NUTZEN = true`.
+
+1. Nach der Inaktivitätszeit erhältst du zunächst deinen Pushover-Alarm. Die Sirene
+   bleibt noch aus. Quittierst du jetzt, startet die volle Inaktivitätszeit neu.
+2. Nach Ablauf **deiner Quittierungsfrist** ohne bestätigte Quittierung schaltet
+   die Steckdose ein und beginnt die Weiterleitung an deinen Kumpel. Dies gilt
+   auch bei unbekanntem Quittierungsstatus oder technisch fehlgeschlagenem Versand.
+3. Deine **nachträgliche eigene Quittierung** oder die Quittierung deines Kumpels
+   fordert das Ausschalten an. Eine fehlgeschlagene lokale Schaltung wird alle
+   zehn Sekunden erneut versucht; die Fehler werden protokolliert.
+4. Ohne Quittierung bleibt die Steckdose eingeschaltet, auch wenn die zweite
+   Alarmstufe abläuft, Bewegung erkannt wird oder die Nachtpause beginnt. Es gibt
+   keine zeitgesteuerte Sirenenabschaltung. Bei abgelaufenen Nachrichten am Shelly
+   manuell ausschalten. Ein Sirenenfehler verhindert den Versand an den Kumpel nicht.
+
+**Damit deine eigene Quittierung nach der ersten Frist noch möglich ist:** Bei
+aktivierter Sirene erhält deine erste Pushover-Nachricht eine längere Gültigkeit:
+Summe beider Quittierungsfristen plus eine Minute Reserve, begrenzt auf drei
+Stunden ab Versand. Die Weiterleitung wartet diese Verlängerung nicht ab, sondern
+beginnt unverändert nach deiner ersten Frist. Während der zweiten Stufe werden
+beide Alarmkennungen abgefragt. Durch die zusätzlichen Abfragen, den Prüftakt und
+Antwortzeiten schaltet die Sirene nicht sofort beim Antippen aus.
+
+Beispiel: 120 Minuten Inaktivität, eigene Frist zehn Minuten, Kumpel-Frist zehn
+Minuten. Der erste Alarm kommt nach 120 Minuten. Nach weiteren zehn Minuten wird
+die Sirene eingeschaltet und dein Kumpel benachrichtigt. Deine erste Nachricht
+bleibt insgesamt ungefähr 21 Minuten quittierbar, maximal drei Stunden bei anderen
+Fristen. Danach ist nur eine noch gültige andere Nachricht quittierbar; sind beide
+abgelaufen, muss die Steckdose manuell ausgeschaltet werden. Pushover begrenzt
+Wiederholungen zusätzlich auf 50 Zustellungen.
+
+Bei Quittierung werden die Wiederholungen des jeweils anderen Alarms per
+Pushover-API abgebrochen. Das löscht keine bereits zugestellte Nachricht und zählt
+nicht als Quittierung des anderen Empfängers. Ein fehlgeschlagener Abbruch wird
+bis zu dreimal versucht und protokolliert; er verhindert das lokale Ausschalten
+nicht. Deine nachträgliche Quittierung startet die volle Inaktivitätszeit neu.
+Die Quittierung deines Kumpels bedeutet weiterhin die Übernahme der Kontaktaufnahme.
+
+**Geräteeinstellungen:** Am verwendeten Ausgang die Funktionen „Automatisch ein“
+und „Automatisch aus“ deaktivieren. Auch andere Zeitpläne oder Automationen dürfen
+nicht gegen die gewünschte Sirenenschaltung arbeiten. Vor direkter Übertragung
+prüft die Anwendung die beiden Gerätetimer lesend und stoppt bei einem Konflikt.
+Sie schaltet beim Verbinden oder Installieren keine Sirene und verändert diese
+Gerätetimer nicht. Für ein Ausschalten nach Stromwiederkehr die Einschaltvorgabe
+am Shelly passend auf „Aus“ stellen. Nach Skript-/Geräteneustart sind Alarmkennungen
+und die lokale Schaltzuordnung verloren; alte Nachrichten können dann nicht mehr
+über dieses neu gestartete Skript zugeordnet werden. Den Ausgangszustand am Gerät
+prüfen. Ein bestätigter Schaltbefehl beweist noch nicht, dass die angeschlossene
+Sirene hörbar arbeitet; dies vor Ort testen.
+
 ## Skript erstellen und kopieren
 
 1. Alle Werte prüfen.
@@ -142,8 +198,9 @@ Der Rechner muss die Steckdose im eigenen Netzwerk erreichen können.
 Beim Ersetzen wird der alte Code zuerst vollständig in den Arbeitsspeicher der
 Anwendung gelesen. Danach wird das ausgewählte Skript gestoppt, in kleinen Blöcken
 übertragen und vollständig zurückgelesen. Anschließend werden Name und Autostart
-gesetzt und optional der Start geprüft. Andere Skripte und der Schaltausgang der
-Steckdose werden nicht verändert.
+gesetzt und optional der Start geprüft. Andere Skripte werden nicht verändert. Beim Übertragen bleibt auch der
+Schaltausgang unverändert; erst das gestartete Skript schaltet bei aktivierter
+Sirenenoption im beschriebenen Alarmfall.
 
 Die vorherige Skriptdatei lässt sich über **Vorheriges Skript sichern** herunterladen.
 Diese Sicherung kann ebenfalls Schlüssel enthalten. Sie liegt bis zum Download nur
@@ -155,6 +212,9 @@ vorherige Timer oder Alarmkennungen nicht wieder her.
 Bei unterbrochener Verbindung kann die Wiederherstellung unbestätigt bleiben.
 Dann den Zustand direkt im Shelly-Editor prüfen und bei Bedarf die gesicherte
 Datei einfügen. Die Anwendung zeigt einen solchen Fehler im Einrichtungsprotokoll.
+
+Bei aktivierter Sirenenoption werden vor Vorbereitung und Übertragung die
+Gerätetimer für Ausgang 0 lesend geprüft. Konflikte müssen am Shelly behoben werden.
 
 Browser können die Verbindung zum Heimnetz blockieren. Diese Beschränkung wird
 nicht umgangen. Das Erstellen und Kopieren des Skripts ist davon unabhängig.
@@ -236,8 +296,13 @@ Es wurden keine echten Geräte verändert, Pushover-Nachrichten gesendet oder An
 ausgelöst. Die Browser-Vorschau konnte hier nicht geöffnet werden. Eine visuelle
 Prüfung und der echte lokale Netzwerkzugriff sind daher noch bei dir vorzunehmen.
 
+Für Version 1.4 wurden zusätzlich 14 Sirenen-Abläufe und sieben Prüfungen der
+Sirenen-Einrichtung simuliert, einschließlich nachträglicher eigener Quittierung,
+Schaltfehlern, überlappenden Schaltbefehlen und Timerkonflikten.
+
 ## Technische Quellen
 
+- Shelly Switch-API: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/
 - Shelly Script-API: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/
 - Shelly Fehlercodes: https://shelly-api-docs.shelly.cloud/gen2/General/CommonErrors/
 - Shelly Anmeldung: https://shelly-api-docs.shelly.cloud/gen2/General/Authentication/
