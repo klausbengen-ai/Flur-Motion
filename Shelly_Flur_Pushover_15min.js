@@ -1,6 +1,8 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
+// Version 1.3 / 08.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
+// Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
 // Ohne sichere erste Quittierung: zweiter Alarm an den Kumpel.
 // Keine dritte Alarmstufe. Statusabfrage etwa alle 30 Sekunden.
@@ -158,6 +160,22 @@ function quittierungDetails(antwort) {
 function neuerZyklus() {
   fertig = false;
   // Ein bereits laufender Alarm wird durch Bewegung nicht quittiert.
+}
+
+function nachEigenerQuittierung() {
+  // Ab der bestaetigten eigenen Quittierung beginnt ein volles neues Intervall.
+  // Der Zeitpunkt des Empfangs ist massgeblich, nicht eine ungesicherte Geraeteuhr.
+  zeitfensterPruefen();
+  fertig = false;
+  ruheSeit = null;
+  if (zeitStatus === 1 && bewegung === 0) {
+    ruheSeit = jetzt();
+    print("[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
+  } else if (zeitStatus !== 1) {
+    print("[NEUSTART] Eigene Quittierung bestaetigt. Countdown pausiert bis zur naechsten gueltigen Aktivzeit.");
+  } else {
+    print("[NEUSTART] Eigene Quittierung bestaetigt. Warte auf auswertbare Meldung 'keine Bewegung'.");
+  }
 }
 
 function fristMinuten() {
@@ -328,13 +346,15 @@ function quittierungPruefen() {
     let antwort = httpAntwort(result, errorCode);
     if (antwort !== null && antwort.acknowledged === 1) {
       quittierungDetails(antwort);
-      if (alarmStufe === 1) {
+      let eigeneQuittierung = alarmStufe === 1;
+      if (eigeneQuittierung) {
         print("Du hast quittiert. Keine Nachricht an deinen Kumpel.");
       } else {
         print("Dein Kumpel hat quittiert: Kontaktaufnahme uebernommen.");
       }
       alarmStufe = 0;
       receipt = "";
+      if (eigeneQuittierung) nachEigenerQuittierung();
       return;
     }
     if (antwort !== null && antwort.acknowledged === 0 && antwort.expired === 1) {
