@@ -103,7 +103,7 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
 
-## Sirene an der Skript-Steckdose – Version 1.4
+## Sirene an der Skript-Steckdose – Version 1.5
 
 Die Option **Sirene an dieser Shelly-Steckdose verwenden** steuert ausschließlich
 Ausgang 0 der Steckdose, auf der das Skript läuft. Eine zweite Shelly-IP ist dafür
@@ -111,11 +111,13 @@ nicht erforderlich. In der persönlichen Fassung ist die Option eingeschaltet;
 in der öffentlichen GitHub-Vorlage muss sie ausdrücklich aktiviert werden.
 Im Skript entspricht dies `SIRENE_NUTZEN = true`.
 
-1. Nach der Inaktivitätszeit erhältst du zunächst deinen Pushover-Alarm. Die Sirene
-   bleibt noch aus. Quittierst du jetzt, startet die volle Inaktivitätszeit neu.
-2. Nach Ablauf **deiner Quittierungsfrist** ohne bestätigte Quittierung schaltet
-   die Steckdose ein und beginnt die Weiterleitung an deinen Kumpel. Dies gilt
-   auch bei unbekanntem Quittierungsstatus oder technisch fehlgeschlagenem Versand.
+1. Nach der Inaktivitätszeit beginnt dein erster Alarm: Die Steckdose schaltet
+   die **Sirene sofort EIN** und versucht gleichzeitig, deine Pushover-Nachricht
+   zu senden. Sie wartet dafür keine Zustellungsbestätigung ab. Quittierst du,
+   schaltet die Sirene AUS und die volle Inaktivitätszeit beginnt neu.
+2. Nach Ablauf **deiner Quittierungsfrist** ohne bestätigte Quittierung bleibt
+   die Sirene eingeschaltet und die Weiterleitung an deinen Kumpel beginnt. Dies
+   gilt auch bei unbekanntem Quittierungsstatus oder technisch fehlgeschlagenem Versand.
 3. Deine **nachträgliche eigene Quittierung** oder die Quittierung deines Kumpels
    fordert das Ausschalten an. Eine fehlgeschlagene lokale Schaltung wird alle
    zehn Sekunden erneut versucht; die Fehler werden protokolliert.
@@ -133,8 +135,8 @@ beide Alarmkennungen abgefragt. Durch die zusätzlichen Abfragen, den Prüftakt 
 Antwortzeiten schaltet die Sirene nicht sofort beim Antippen aus.
 
 Beispiel: 120 Minuten Inaktivität, eigene Frist zehn Minuten, Kumpel-Frist zehn
-Minuten. Der erste Alarm kommt nach 120 Minuten. Nach weiteren zehn Minuten wird
-die Sirene eingeschaltet und dein Kumpel benachrichtigt. Deine erste Nachricht
+Minuten. Nach 120 Minuten beginnt der erste Alarm und die Sirene wird eingeschaltet.
+Nach weiteren zehn Minuten ohne Quittierung bleibt sie an und dein Kumpel wird benachrichtigt. Deine erste Nachricht
 bleibt insgesamt ungefähr 21 Minuten quittierbar, maximal drei Stunden bei anderen
 Fristen. Danach ist nur eine noch gültige andere Nachricht quittierbar; sind beide
 abgelaufen, muss die Steckdose manuell ausgeschaltet werden. Pushover begrenzt
@@ -202,7 +204,7 @@ Deshalb kann die Nachricht um den Sensor-Nachlauf spaeter als 15 Minuten nach de
 tatsaechlichen Bewegung eintreffen. Der physische letzte Bewegungszeitpunkt ist aus diesen
 Telegrammen allein nicht exakt rekonstruierbar.
 
-Die Sirenenerweiterung wurde zusätzlich in 14 simulierten Abläufen geprüft;
+Die Sirenenerweiterung wurde zusätzlich in 16 simulierten Abläufen geprüft;
 keine echte Steckdose und keine echte Sirene wurde dabei geschaltet.
 
 ## Zusaetzliche Statusausgaben
