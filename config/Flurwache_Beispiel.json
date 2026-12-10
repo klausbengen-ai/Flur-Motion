@@ -1,0 +1,28 @@
+{
+  "application": "Flurwache",
+  "version": 1,
+  "settings": {
+    "host": "",
+    "mac": "",
+    "scriptName": "Flurwache",
+    "activeFrom": "08:00",
+    "activeTo": "22:00",
+    "appToken": "",
+    "ownKey": "",
+    "friendKey": "",
+    "phone": "",
+    "sound": "Alarm",
+    "idle": 120,
+    "ownMinutes": 10,
+    "friendMinutes": 10,
+    "repeat": 60,
+    "logInterval": 60,
+    "poll": 30,
+    "retry": 60,
+    "attempts": 3,
+    "scheduleEnabled": true,
+    "sirenEnabled": true,
+    "autostart": true,
+    "startNow": true
+  }
+}

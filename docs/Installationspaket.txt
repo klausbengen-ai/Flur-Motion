@@ -1,0 +1,75 @@
+FLURWACHE - INSTALLATIONSPAKET v1.5
+Stand: 10.12.2026
+
+SCHNELLSTART UNTER WINDOWS
+
+1. Die ZIP-Datei vollstaendig entpacken, zum Beispiel nach:
+   P:\Projekte\Apps\Flurwache
+   Die HTML-Datei nicht direkt innerhalb der ZIP-Datei oeffnen.
+
+2. Flurwache_Einrichtung.html per Doppelklick im Browser oeffnen.
+   Es ist keine Programminstallation und kein Webserver erforderlich.
+
+3. In der Anwendung auf "Einstellungen laden" klicken und die mitgelieferte
+   Flurwache_Einstellungen.json auswaehlen. Sie wird nicht automatisch geladen.
+
+4. Shelly-IP und Sensor-MAC sowie deinen Pushover-App-Token, deinen User Key
+   und den User Key deines Kumpels eintragen. Telefonnummer ist optional.
+   Diese persoenlichen Angaben sind im oeffentlichen Paket absichtlich leer.
+   Der Tonname "Alarm" muss zu deinem Pushover-App-Konto passen;
+   alternativ einen vorhandenen eingebauten Ton verwenden.
+
+5. Einstellungen pruefen:
+   - 120 Minuten keine Bewegung bis zum ersten Alarm
+   - 10 Minuten deine Quittierungsfrist
+   - 10 Minuten Quittierungsfrist deines Kumpels
+   - taeglich aktiv von 08:00 bis 22:00 Uhr (Shelly-Geraetezeit)
+   - Sirene am lokalen Ausgang 0 eingeschaltet
+   - sofortiger Skriptstart und Autostart aktiviert
+   Alle Werte koennen im Formular geaendert werden.
+
+6. "Skript erstellen" anklicken. Zum direkten Uebertragen erst die Verbindung
+   pruefen, das VORHANDENE Flur-Alarmskript gezielt auswaehlen, die Uebertragung
+   vorbereiten und die Zusammenfassung bestaetigen. Andere Skripte nicht ersetzen.
+   Alternativ den gesamten erzeugten Code in den Shelly-Skript-Editor kopieren.
+   Das Herunterladen oder Entpacken allein veraendert die Steckdose nicht.
+
+7. Am Sirenenausgang die Geraetetimer "Automatisch ein" und "Automatisch aus"
+   deaktivieren. Die Anwendung prueft diese Timer vor direkter Uebertragung,
+   aendert sie aber nicht. Alte parallel laufende Flur-Alarmskripte stoppen.
+   Danach beide Alarmstufen und das Ausschalten der Sirene vor Ort testen.
+
+SO LAEUFT DAS BEISPIEL
+
+Keine Bewegung seit 10:00 -> um ca. 12:00 erster Push-Alarm UND Sirene EIN.
+Deine Quittierung -> Sirene AUS, neue volle 120 Minuten Wartezeit.
+Ohne bestaetigte Quittierung -> um ca. 12:10 zusaetzlich Alarm an deinen Kumpel.
+Deine nachtraegliche oder seine Quittierung -> Sirene AUS.
+Ohne Quittierung bleibt sie an. Sind beide Nachrichten abgelaufen, die Sirene
+manuell am Shelly ausschalten. Nachtpause beendet laufende Alarmketten nicht.
+Der grafische Ablaufplan erlaeutert die Zeiten und Bedingungen.
+
+ENTHALTENE DATEIEN
+
+Flurwache_Einrichtung.html       Eigenstaendige Einrichtungsanwendung
+Flurwache_Einstellungen.json     Importierbare Beispielwerte ohne Schluessel
+Flurwache_Alarmkette_A4.pdf       Grafischer Ablaufplan auf einer DIN-A4-Seite
+Shelly_Flur_Pushover_15min.js     Optionale SkriptVORLAGE, noch ohne Zugangsdaten
+Einrichtungsanleitung.md         Ausfuehrliche Anleitung
+Skript_und_Tests.md              Alarmablauf, Pruefung und Grenzen
+LIES_MICH.txt                    Diese Schnellstart-Anleitung
+SHA256SUMS.txt                   Pruefsummen der Paketdateien
+
+Die separate .js-Datei ist die allgemeine Vorlage mit 15 Minuten Testwartezeit
+und deaktivierter Sirene. Verwende fuer DEINE 120-Minuten-Konfiguration das
+vollstaendige Skript, das die HTML-Anwendung nach dem JSON-Import erzeugt.
+
+PERSOENLICHE EINSTELLUNGEN SICHERN
+
+"Einstellungen speichern" exportiert deine Werte. Standardmaessig fehlen darin
+alle Pushover-Schluessel. Nur mit ausdruecklich gesetzter Option werden sie
+aufgenommen; das Shelly-Geraetepasswort wird nie exportiert. Generierte Skripte
+und Exporte mit Schluesseln privat aufbewahren und nicht bei GitHub hochladen.
+
+AKTUELLES PROJEKT
+https://github.com/klausbengen-ai/Flur-Motion

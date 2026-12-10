@@ -4,6 +4,25 @@ Lokale HTML-Anwendung und Shelly-Skript für eine zweistufige Pushover-Alarmkett
 bei ausbleibender Bewegung. Entwickelt für Shelly Plus Plug S (SNPL-00112EU,
 Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
+## Installationspaket herunterladen
+
+**[Komplettes Installationspaket v1.5 als ZIP](dist/Flurwache_Installationspaket_v1.5.zip?raw=1)**
+
+Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
+JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
+persönlichen API-Schlüssel, Telefonnummern oder Geräteadressen enthalten.
+
+ZIP vollständig entpacken, **Flurwache_Einrichtung.html** öffnen und unter
+**Einstellungen laden** die beigefügte **Flurwache_Einstellungen.json** importieren.
+Diese Beispieldatei stellt **120 Minuten**, zwei Fristen von **je zehn Minuten**,
+**08:00-22:00 Uhr** und **Sirene mit dem ersten Alarm** ein. Danach persönliche
+Werte ergänzen und das vollständige Skript neu erzeugen. Der Import erfolgt nicht
+automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
+
+Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
+`python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
+den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
 ## Starten
 
 1. Das Repository über **Code → Download ZIP** herunterladen und entpacken.
