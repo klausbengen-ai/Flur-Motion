@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.4 / 08.12.2026
+// Version 1.5 / 10.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -17,7 +17,7 @@ let PUSHOVER_USER_KEY = "USER_KEY_EINTRAGEN";
 let PUSHOVER_FREUND_KEY = "FREUND_USER_KEY_EINTRAGEN";
 let SENSOR_MAC = "aa:bb:cc:dd:ee:ff";
 let TELEFON_KLAUS = ""; // Anruf-Link nur fuer deinen Kumpel
-let SIRENE_NUTZEN = false; // Lokaler Ausgang 0: EIN nach erster Frist, AUS bei Quittierung
+let SIRENE_NUTZEN = false; // Lokaler Ausgang 0: EIN mit erstem Alarm, AUS bei Quittierung
 let ALARM_TON = "Alarm"; // Leer lassen fuer den Standardton
 let LOG_INTERVALL_SEKUNDEN = 60;
 let ZEITFENSTER_NUTZEN = true; // false: rund um die Uhr aktiv
@@ -189,7 +189,7 @@ function nachEigenerQuittierung() {
   }
 }
 
-// Der Schaltausgang wird ausschliesslich nach einer Alarm-Eskalation benutzt.
+// Der Schaltausgang wird mit dem ersten Alarm eingeschaltet, nicht beim Skriptstart.
 function sireneAnfordern(an) {
   if (!SIRENE_NUTZEN || (!an && !sireneBeauftragt)) return;
   if (an) sireneBeauftragt = true;
@@ -294,6 +294,7 @@ function stufeStarten(stufe, grund) {
   naechsterVersuch = jetzt();
   quittFrist = jetzt() + fristMinuten() * 60;
   print("Alarmstufe", alarmStufe, "gestartet.");
+  if (stufe === 1) sireneAnfordern(true);
 }
 
 function offenBeenden(grund) {
@@ -302,7 +303,6 @@ function offenBeenden(grund) {
     if (SIRENE_NUTZEN) {
       eigeneReceipt = receipt;
       eigeneAbfrageAb = jetzt() + POLL_SEKUNDEN;
-      sireneAnfordern(true);
     }
     stufeStarten(2, grund);
   } else {
@@ -528,7 +528,7 @@ function starten() {
     print("STOPP: SIRENE_NUTZEN muss true oder false sein.");
     return;
   }
-  if (SIRENE_NUTZEN) print("[SIRENE] Aktiv: lokaler Ausgang 0 nach erster Frist EIN, bei eigener oder Kumpel-Quittierung AUS. Ohne Quittierung bleibt er an.");
+  if (SIRENE_NUTZEN) print("[SIRENE] Aktiv: lokaler Ausgang 0 mit erstem Alarm EIN, bei eigener oder Kumpel-Quittierung AUS. Ohne Quittierung bleibt er an.");
   if (typeof ZEITFENSTER_NUTZEN !== "boolean") {
     print("STOPP: ZEITFENSTER_NUTZEN muss true oder false sein.");
     return;
