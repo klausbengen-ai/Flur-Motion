@@ -63,8 +63,9 @@ hochgeladen ist. Für iPhones darf eine eigene MP3 höchstens 30 Sekunden lang s
 
 ## Optionale Sirene am lokalen Ausgang 0
 
-Seit Version 1.4 kann die Skript-Steckdose eine angeschlossene Sirene einschalten,
-sobald die erste Quittierungsfrist ohne bestätigte Quittierung endet. Die eigene
+Seit Version 1.5 schaltet die Skript-Steckdose eine angeschlossene Sirene bereits
+mit dem ersten Alarm ein. Ohne Quittierung bleibt sie während der Weiterleitung an
+den zweiten Empfänger eingeschaltet. Die eigene
 nachträgliche Quittierung oder die Quittierung des zweiten Empfängers schaltet aus.
 Ohne Quittierung bleibt sie an; abgelaufene Nachrichten erfordern manuelles Ausschalten.
 Die Option ist in der öffentlichen Vorlage zunächst deaktiviert.
@@ -74,7 +75,7 @@ Fristen plus eine Minute, maximal drei Stunden); die lokale Weiterleitung erfolg
 weiterhin nach der ersten Frist. Beide Kennungen werden abgefragt, Wiederholungen
 des anderen Alarms bei Quittierung abgebrochen. Die Anwendung prüft vor der
 Übertragung auf störende automatische Ein-/Ausschalt-Timer. Details und Grenzen
-stehen in der [Einrichtung](docs/Einrichtung.md#sirene-an-der-skript-steckdose--version-14).
+stehen in der [Einrichtung](docs/Einrichtung.md#sirene-an-der-skript-steckdose--version-15).
 
 ## Eigene Daten
 
@@ -108,7 +109,7 @@ Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei
 Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
 die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
 
-`node tests/siren.cjs` prüft 14 zusätzliche Sirenen-Szenarien mit simulierten
+`node tests/siren.cjs` prüft 16 zusätzliche Sirenen-Szenarien mit simulierten
 Schaltbefehlen, Pushover-Antworten und Schaltfehlern.
 
 `node tests/schedule.cjs` prüft 25 Zeitfenster- und Quittierungs-Szenarien mit simuliertem Shelly
@@ -131,4 +132,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 08.12.2026 · Anwendung 1.4.
+Stand: 10.12.2026 · Anwendung 1.5.
