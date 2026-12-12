@@ -1,5 +1,12 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6
+FLURWACHE - INSTALLATIONSPAKET v1.6.1
 Stand: 12.12.2026
+
+STARTFEHLER AUS VERSION 1.6 BEHOBEN
+
+Dieses Paket korrigiert den Fehler "Unicode literals are disallowed" der
+vorherigen Version. Die Bedienseite wird jetzt als UTF-8 eingebettet. Die
+neue HTML-Anwendung verwenden und das gesamte Skript neu erzeugen. Das
+fehlgeschlagene Skript gezielt aktualisieren, kein weiteres neues anlegen.
 
 SCHNELLSTART UNTER WINDOWS
 

@@ -103,6 +103,23 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
 
+## Korrektur des Startfehlers in Version 1.6.1
+
+Version 1.6 konnte beim Start mit `syntax_error` beziehungsweise
+`\uXXXX literals are disallowed` abbrechen. Die eingebettete Smartphone-Seite
+war in der JavaScript-Zeichenkette mit Unicode-Escapes gespeichert. Shelly erlaubt
+hier UTF-8-Text, aber keine Unicode-Escapes. Version 1.6.1 erzeugt die Zeichenkette
+als UTF-8 und prüft diesen dokumentierten Sonderfall vor dem Erstellen/Übertragen.
+Dies ist eine gezielte Kompatibilitätsprüfung und kein vollständiger Shelly-Interpreter.
+Die normalen JavaScript-Simulationen allein hatten den Fehler nicht erkannt.
+
+Die neue HTML-Anwendung verwenden, bestehende Einstellungen laden und den gesamten
+Code neu erstellen. Das fehlerhafte vorhandene Skript gezielt auswählen und
+aktualisieren; dafür kein weiteres neues Skript anlegen. Ein vorher fehlgeschlagener
+Start aktiviert keine Schlafpause. Erst der erfolgreiche Skriptstart und danach
+die bestätigte Pause auf der Bedienseite zählen. Parallel laufende alte Flur-Skripte
+vor dem Praxistest stoppen. Die Alarm- und Pausenlogik wurde nicht geändert.
+
 ## Schlaf- und Abwesenheitspause am Smartphone - Version 1.6
 
 Nach Installation der neuen Skriptfassung bietet die Shelly eine eigene mobile

@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6 als ZIP](dist/Flurwache_Installationspaket_v1.6.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.1 als ZIP](dist/Flurwache_Installationspaket_v1.6.1.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -22,6 +22,15 @@ automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
 Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
+## Startfehler aus Version 1.6 behoben
+
+Version 1.6.1 korrigiert die Unicode-Escapes in der eingebetteten Bedienseite.
+Shelly lehnt diese in JavaScript-Zeichenketten mit `syntax_error` ab. Verwende das
+aktuelle Paket und erzeuge den Code neu. Der Generator verwendet UTF-8; eine gezielte
+Prüfung fängt diese Einschränkung zusätzlich ab. Sie ersetzt keinen echten Gerätetest.
+`python3 tests/test_shelly_strings.py` prüft neun Fälle einschließlich der alten,
+fehlerhaften Kodierung. Siehe die [Sprachreferenz](https://shelly-api-docs.shelly.cloud/gen2/Scripts/LanguageReference/#string-literals).
 
 ## Starten
 
@@ -170,4 +179,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 12.12.2026 · Anwendung 1.6.
+Stand: 12.12.2026 · Anwendung 1.6.1.
