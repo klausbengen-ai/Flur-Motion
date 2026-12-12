@@ -5,13 +5,16 @@ const source=fs.readFileSync(path.join(__dirname,'..','Shelly_Flur_Pushover_15mi
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS '+name);}
 function boot(iso,opts={}){
- let wall=Date.parse(iso)/1000,uptime=0,clock=true,pending=[],calls=[],logs=[],timers=[],relay=false,switchPending=[];
+ let wall=Date.parse(iso)/1000,uptime=0,clock=opts.initialClock!==false,pending=[],calls=[],logs=[],timers=[],relay=false,switchPending=[];
  const switchErrors=[...(opts.switchErrors||[])];
+ let saved=opts.savedPause,kvPending=[],localCalls=[],endpoint;
+ function kvReply(item,error=0){if(item.method==='KVS.Get'){if(error)item.callback(null,error);else if(saved===undefined)item.callback(null,-105);else item.callback({value:saved},0);}else{if(!error)saved=item.args.value;item.callback(error?null:{rev:1},error);}}
  function switchReply(item,error=0){const was_on=relay;if(!error)relay=item.args.on;item.callback({was_on},error);}
  let code=source.replace('APP_TOKEN_EINTRAGEN','A'.repeat(30)).replace('USER_KEY_EINTRAGEN','B'.repeat(30));
  for(const [name,value] of Object.entries(opts))code=code.replace(new RegExp('^let '+name+' = [^\\n]*;[^\\n]*$','m'),'let '+name+' = '+JSON.stringify(value)+';');
  const c=vm.createContext({print:(...x)=>logs.push(x.join(' ')),
- Shelly:{getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
+ Shelly:{getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{if(method.startsWith('KVS.')){const item={method,args,callback};localCalls.push(item);if(opts.deferKvs)kvPending.push(item);else kvReply(item,method==='KVS.Get'?(opts.readError||0):(opts.writeError||0));return;}calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
+ HTTPServer:{registerEndpoint:(name,handler)=>{endpoint=handler;return "/script/1/"+name;}},
  Timer:{set:(...args)=>{timers.push(args);return timers.length;}},BLE:{Scanner:{SCAN_RESULT:1,INFINITE_SCAN:-1,Subscribe:()=>{},Start:()=>true}}});
  vm.runInContext('String.prototype.at=function(i){return this.charCodeAt(i);};',c);vm.runInContext(code,c);
  const ev=expr=>vm.runInContext(expr,c);
@@ -21,7 +24,8 @@ function boot(iso,opts={}){
  function reply(data,error=0,code=200){const item=pending.shift();assert(item,'expected pending HTTP');item.callback({code,body:JSON.stringify(data)},error);}
  function setClock(valid){clock=valid;ev('pruefen();statusAusgeben();');}
  function jump(iso){wall=Date.parse(iso)/1000;ev('pruefen();statusAusgeben();');}
- return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,replySwitch:(error=0)=>{const item=switchPending.shift();assert(item);switchReply(item,error);},get relay(){return relay;},get nextHTTP(){return pending[0];},get pending(){return pending.length;}};
+ function control(body,options={}){const response={sent:false,send(){this.sent=true;}};endpoint({method:options.method||'POST',query:options.query||'',headers:options.noHeader?[]:[['X-Flurwache-Control','1']],body:typeof body==='string'?body:JSON.stringify(body)},response);return response;}
+ return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,localCalls,control,replyKvs:(error=0)=>{const item=kvPending.shift();assert(item);kvReply(item,error);},get savedPause(){return saved;},replySwitch:(error=0)=>{const item=switchPending.shift();assert(item);switchReply(item,error);},get relay(){return relay;},get nextHTTP(){return pending[0];},get pending(){return pending.length;}};
 }
 module.exports={boot};
 if(require.main===module){

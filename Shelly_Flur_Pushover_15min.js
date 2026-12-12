@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.5 / 10.12.2026
+// Version 1.6 / 12.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -54,6 +54,200 @@ let abbruchAb = 0;
 let zeitStatus = -2; // -2: noch nicht geprueft, -1: Uhr unklar, 0: Pause, 1: aktiv
 let zeitfensterKennung = null;
 
+// Eine aktive Pause ist im KVS gespeichert und ueberlebt einen Neustart.
+let pauseGeladen = false;
+let pauseLiest = false;
+let pauseLadenAb = 0;
+let pauseAenderung = false;
+let pauseBisUnix = 0;
+let pauseBisLaufzeit = null;
+let pausePfad = "";
+let PAUSE_SPEICHER = "flurwache_pause_v1";
+let PAUSEN_SEITE = "<!doctype html><html lang=\"de\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Flurwache - Schlafpause</title><style>*{box-sizing:border-box}body{margin:0;background:#f1f5f3;color:#19343b;font:16px/1.5 system-ui,sans-serif}main{max-width:560px;margin:0 auto;padding:24px 18px}h1{font-size:30px;margin:5px 0 12px}h2{font-size:19px;margin:0 0 12px}.eyebrow{color:#086f62;font-size:12px;letter-spacing:2px;font-weight:700}section{background:white;border:1px solid #d5e0dc;border-radius:16px;padding:20px;margin:16px 0}#state{font-size:21px;font-weight:750;margin:4px 0 8px}#detail,.muted{color:#566a70;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}button,input{font:inherit;border:1px solid #b6ccc3;border-radius:10px;padding:12px;width:100%}button{background:#087567;color:white;cursor:pointer;font-weight:650}button:disabled{opacity:.5;cursor:default}.secondary{background:white;color:#087567}label{display:block;margin:14px 0 6px}#message{font-weight:650;white-space:pre-wrap}#message.error{color:#a1272b}#message.ok{color:#087567}#remaining{font-weight:650}small{display:block;color:#566a70;margin-top:12px}</style><main><div class=\"eyebrow\">FLURWACHE 1.6</div><h1>Schlaf- und Abwesenheitspause</h1><section aria-live=\"polite\"><div id=\"state\">Status wird geladen ...</div><div id=\"detail\"></div><div id=\"remaining\"></div><small id=\"clock\"></small><p id=\"message\" role=\"status\"></p><button class=\"secondary\" id=\"refresh\">Status aktualisieren</button></section><section><h2>F\u00fcr eine Dauer pausieren</h2><div class=\"grid\"><button data-minutes=\"60\">1 Stunde</button><button data-minutes=\"180\">3 Stunden</button></div><label for=\"minutes\">Eigene Dauer in Minuten (1-1440)</label><input id=\"minutes\" type=\"number\" min=\"1\" max=\"1440\" value=\"180\"><button id=\"custom\" style=\"margin-top:10px\">Pause starten</button><label for=\"until\">Oder bis Uhrzeit - nach Shelly-Ger\u00e4tezeit</label><input id=\"until\" type=\"time\"><button id=\"untilBtn\" style=\"margin-top:10px\">Bis zu dieser Uhrzeit pausieren</button><small>Eine bereits vergangene Uhrzeit gilt f\u00fcr morgen.</small></section><section><h2>Fr\u00fcher wieder aktivieren</h2><button id=\"resume\" class=\"secondary\">Pause beenden</button><small>Danach beginnt die volle Inaktivit\u00e4tszeit neu. Die t\u00e4gliche Aktivzeit bleibt g\u00fcltig. Eine laufende Alarmkette muss zuerst in Pushover quittiert werden.</small></section><p class=\"muted\">Erst die gr\u00fcne Best\u00e4tigung bedeutet: Die Shelly hat die Pause gespeichert. Danach kannst du die Seite und VPN schlie\u00dfen. Bei Verbindungsfehlern ist der Ger\u00e4testatus unbekannt.</p></main><script>\n'use strict';let busy=false,last=null;const $=id=>document.getElementById(id);const url=location.pathname;\nfunction note(text,error=false){$('message').textContent=text;$('message').className=error?'error':'ok';}\nfunction buttons(){const blocked=busy||!last||!last.loaded||last.alarm_active||last.busy||!last.clock_valid;for(const b of document.querySelectorAll('button[data-minutes],#custom,#untilBtn'))b.disabled=blocked;$('resume').disabled=busy||!last||!last.loaded||!last.paused;$('refresh').disabled=busy;}\nfunction render(s){last=s;$('state').textContent=!s.loaded?'Pausenstatus noch nicht best\u00e4tigt':s.paused?'Flurwache pausiert':s.alarm_active?'Alarmkette l\u00e4uft':s.active_window?'\u00dcberwachung aktiv':'Regul\u00e4re Nachtpause';$('detail').textContent=s.paused&&s.until_unix?'Bis '+new Date(s.until_unix*1000).toLocaleString('de-DE')+' (Handyzeit)':s.alarm_active?'Zuerst in Pushover quittieren. Pause best\u00e4tigt keinen Alarm.':'Nach einer Pause beginnt die volle Wartezeit von '+s.idle_minutes+' Minuten neu.';$('remaining').textContent=s.paused&&s.remaining_seconds!==null?'Verbleibend: '+Math.ceil(s.remaining_seconds/60)+' Minuten':'';$('clock').textContent='Shelly-Ger\u00e4tezeit: '+(s.device_time||'nicht synchronisiert')+' \u00b7 Aktivzeit: '+s.schedule;buttons();}\nasync function request(data){const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),10000);try{const r=await fetch(url+(data?'':'?status=1'),{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json','X-Flurwache-Control':'1'}:{},body:data?JSON.stringify(data):undefined,cache:'no-store',signal:ctl.signal});const s=await r.json();if(!r.ok||!s.ok)throw Error(s.error||'Ger\u00e4t hat die Aktion nicht best\u00e4tigt.');return s;}finally{clearTimeout(timer);}}\nasync function refresh(){if(busy)return;busy=true;buttons();try{render(await request());}catch(e){last=null;$('state').textContent='Verbindung fehlt - Status unbekannt';note('Keine neue Best\u00e4tigung vom Shelly. WLAN oder VPN pr\u00fcfen.',true);}finally{busy=false;buttons();}}\nasync function change(data){if(busy)return;busy=true;buttons();note('Warte auf Speicherbest\u00e4tigung ...');try{const s=await request(data);render(s);note(data.action==='resume'?'Pause beendet. Neue volle Wartezeit beginnt innerhalb der Aktivzeit.':'Pause gespeichert bis '+new Date(s.until_unix*1000).toLocaleString('de-DE')+'. Du kannst die Seite jetzt schlie\u00dfen.');}catch(e){last=null;note('Nicht best\u00e4tigt: '+e.message+' Bitte Status aktualisieren.',true);}finally{busy=false;buttons();}}\nfor(const b of document.querySelectorAll('[data-minutes]'))b.onclick=()=>change({action:'pause',minutes:Number(b.dataset.minutes)});$('custom').onclick=()=>change({action:'pause',minutes:Number($('minutes').value)});$('untilBtn').onclick=()=>change({action:'pause',until:$('until').value});$('resume').onclick=()=>change({action:'resume'});$('refresh').onclick=refresh;buttons();refresh();setInterval(refresh,10000);\n</script></html>\n";
+
+function pauseLaeuft() {
+  return !pauseGeladen || pauseAenderung || pauseBisUnix > 0;
+}
+
+function pauseTimerNeu(grund) {
+  ruheSeit = null;
+  fertig = false;
+  if (!pauseLaeuft() && zeitStatus === 1 && bewegung === 0) ruheSeit = jetzt();
+  print("[PAUSE]", grund, "Volle Wartezeit:", INAKTIV_MINUTEN, "Minuten, sobald Aktivzeit und Ruhezustand vorliegen.");
+}
+
+function pauseLaden() {
+  if (pauseGeladen || pauseLiest || jetzt() < pauseLadenAb) return;
+  pauseLiest = true;
+  Shelly.call("KVS.Get", {key: PAUSE_SPEICHER}, function(result, errorCode) {
+    pauseLiest = false;
+    if (errorCode !== 0 && errorCode !== -105) {
+      pauseLadenAb = jetzt() + 30;
+      print("[PAUSE] Gespeicherter Zustand nicht lesbar. Neue Alarme pausiert; erneute Pruefung in 30 Sekunden.");
+      return;
+    }
+    let wert = result && result.value;
+    if (errorCode === 0 && (!wert || typeof wert.until !== "number" ||
+        wert.until - wert.until !== 0 || wert.until < 0)) {
+      pauseLadenAb = jetzt() + 30;
+      print("[PAUSE] Gespeicherter Wert ungueltig. Neue Alarme pausiert; KVS-Zustand pruefen.");
+      return;
+    }
+    pauseGeladen = true;
+    pauseBisUnix = errorCode === 0 ? wert.until : 0;
+    pauseBisLaufzeit = null;
+    if (pauseBisUnix > 0) print("[PAUSE] Gespeicherte Pause wiederhergestellt. Warte ggf. auf die Geraetezeit.");
+    let wartend = pausePruefen();
+    if (!wartend && ruheSeit === null && zeitStatus === 1 && bewegung === 0) pauseTimerNeu("Pausenstatus geladen.");
+  });
+}
+
+function pausePruefen() {
+  pauseLaden();
+  if (!pauseGeladen || pauseAenderung) return true;
+  if (pauseBisUnix === 0) return false;
+  if (pauseBisLaufzeit === null) {
+    let sys = Shelly.getComponentStatus("sys");
+    if (typeof sys.unixtime !== "number" || !(sys.unixtime > 0)) return true;
+    pauseBisLaufzeit = jetzt() + Math.max(0, pauseBisUnix - sys.unixtime);
+  }
+  if (jetzt() < pauseBisLaufzeit) return true;
+  pauseBisUnix = 0;
+  pauseBisLaufzeit = null;
+  // Der abgelaufene Unix-Zeitpunkt darf im KVS bleiben: er wird nicht wieder aktiv.
+  pauseTimerNeu("Pause automatisch beendet.");
+  return false;
+}
+
+function pauseAlarmAktiv() {
+  let ausgang = Shelly.getComponentStatus("switch:0");
+  return alarmStufe !== 0 || eigeneReceipt !== "" || sireneZiel !== null || sireneSchaltet ||
+    (sireneBeauftragt && (!ausgang || ausgang.output !== false));
+}
+
+function pauseStatus() {
+  let sys = Shelly.getComponentStatus("sys");
+  let rest = pauseBisLaufzeit === null ? null : Math.max(0, pauseBisLaufzeit - jetzt());
+  return {ok: true, loaded: pauseGeladen, busy: pauseAenderung || sendet,
+    paused: pauseBisUnix > 0, until_unix: pauseBisUnix, remaining_seconds: rest,
+    clock_valid: typeof sys.unixtime === "number" && sys.unixtime > 0 && uhrzeitMinuten(sys.time) >= 0,
+    device_time: sys.time, active_window: zeitStatus === 1,
+    alarm_active: pauseAlarmAktiv(),
+    idle_minutes: INAKTIV_MINUTEN,
+    schedule: ZEITFENSTER_NUTZEN ? AKTIV_VON + "-" + AKTIV_BIS : "rund um die Uhr"};
+}
+
+function pauseAntwort(response, code, daten) {
+  response.code = code;
+  response.headers = [["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "no-store"]];
+  response.body = JSON.stringify(daten);
+  response.send();
+}
+
+function pauseBedienen(request, response) {
+  if (request.method === "GET") {
+    if (request.query === "status=1") {
+      pauseAntwort(response, 200, pauseStatus());
+    } else {
+      response.code = 200;
+      response.headers = [["Content-Type", "text/html; charset=utf-8"],
+        ["Cache-Control", "no-store"], ["X-Frame-Options", "DENY"]];
+      response.body = PAUSEN_SEITE;
+      response.send();
+    }
+    return;
+  }
+  if (request.method !== "POST") {
+    pauseAntwort(response, 405, {ok: false, error: "Nur GET und POST sind erlaubt."});
+    return;
+  }
+  // Fremde Webseiten koennen diesen Header ohne freigegebenes CORS nicht setzen.
+  let erlaubt = false;
+  let headers = request.headers || [];
+  for (let i = 0; i < headers.length; i++) {
+    if (headers[i][0].toLowerCase() === "x-flurwache-control" && headers[i][1] === "1") erlaubt = true;
+  }
+  if (!erlaubt) {
+    pauseAntwort(response, 403, {ok: false, error: "Bitte die Flurwache-Bedienseite verwenden."});
+    return;
+  }
+  let daten;
+  try { daten = JSON.parse(request.body); } catch (e) {
+    pauseAntwort(response, 400, {ok: false, error: "Ungueltige Eingabe."});
+    return;
+  }
+  if (!daten || (daten.action !== "pause" && daten.action !== "resume")) {
+    pauseAntwort(response, 400, {ok: false, error: "Unbekannte Aktion."});
+    return;
+  }
+  if (!pauseGeladen || pauseAenderung) {
+    pauseAntwort(response, 503, {ok: false, error: "Pausenspeicher noch nicht bereit. Status erneut pruefen."});
+    return;
+  }
+  if (pauseAlarmAktiv() || sendet) {
+    pauseAntwort(response, 409, {ok: false, error: "Alarm oder Schaltvorgang laeuft. Zuerst in Pushover quittieren; Pause ersetzt keine Quittierung."});
+    return;
+  }
+  let sekunden = 0;
+  let sys = Shelly.getComponentStatus("sys");
+  if (daten.action === "pause") {
+    if (typeof sys.unixtime !== "number" || !(sys.unixtime > 0) || uhrzeitMinuten(sys.time) < 0) {
+      pauseAntwort(response, 409, {ok: false, error: "Geraetezeit nicht synchronisiert. Uhrzeit/SNTP pruefen."});
+      return;
+    }
+    if (typeof daten.until === "string") {
+      let ziel = uhrzeitMinuten(daten.until);
+      if (ziel < 0) {
+        pauseAntwort(response, 400, {ok: false, error: "Uhrzeit im Format HH:MM eingeben."});
+        return;
+      }
+      sekunden = ((ziel - uhrzeitMinuten(sys.time) + 1440) % 1440) * 60 - (sys.unixtime % 60);
+      if (sekunden <= 0) sekunden += 86400;
+    } else {
+      if (typeof daten.minutes !== "number" ||
+          Math.floor(daten.minutes) !== daten.minutes || daten.minutes < 1 || daten.minutes > 1440) {
+        pauseAntwort(response, 400, {ok: false, error: "Ganze Minuten zwischen 1 und 1440 eingeben."});
+        return;
+      }
+      sekunden = daten.minutes * 60;
+    }
+  }
+  let altUnix = pauseBisUnix;
+  let altLaufzeit = pauseBisLaufzeit;
+  let altRuhe = ruheSeit;
+  let altFertig = fertig;
+  let altBewegung = bewegung;
+  pauseAenderung = true;
+  pauseBisUnix = sekunden > 0 ? sys.unixtime + sekunden : 0;
+  pauseBisLaufzeit = sekunden > 0 ? jetzt() + sekunden : null;
+  ruheSeit = null;
+  fertig = false;
+  Shelly.call("KVS.Set", {key: PAUSE_SPEICHER, value: {until: pauseBisUnix}}, function(result, errorCode) {
+    pauseAenderung = false;
+    if (errorCode !== 0) {
+      pauseBisUnix = altUnix;
+      pauseBisLaufzeit = altLaufzeit;
+      ruheSeit = bewegung === altBewegung ? altRuhe : null;
+      fertig = altFertig;
+      if (bewegung !== altBewegung && bewegung === 0 && !pauseLaeuft() && zeitStatus === 1) ruheSeit = jetzt();
+      pauseAntwort(response, 503, {ok: false, error: "Pause nicht gespeichert. Vorheriger Zustand gilt; Status pruefen."});
+      print("[PAUSE] Speichern fehlgeschlagen. Vorheriger Zustand wiederhergestellt.");
+      return;
+    }
+    if (sekunden > 0) print("[PAUSE] Gespeichert. Restzeit:", Math.ceil(sekunden / 60), "Minuten. Kein neuer Alarm waehrend der Pause.");
+    else pauseTimerNeu("Pause manuell beendet.");
+    pauseAntwort(response, 200, pauseStatus());
+  });
+}
+
+function pauseStarten() {
+  try {
+    pausePfad = HTTPServer.registerEndpoint("flurwache", pauseBedienen);
+    print("[PAUSE] Smartphone-Bedienseite:", pausePfad);
+  } catch (e) { print("[PAUSE] Bedienseite nicht verfuegbar. Firmware/HTTPServer pruefen."); }
+  pauseLaden();
+}
+
 function jetzt() {
   return Shelly.getComponentStatus("sys").uptime;
 }
@@ -93,7 +287,7 @@ function zeitfensterPruefen() {
   fertig = false;
   if (neu === 1) {
     print("[ZEITFENSTER] Ueberwachung aktiv.");
-    if (bewegung === 0) {
+    if (bewegung === 0 && !pauseLaeuft()) {
       ruheSeit = jetzt();
       print("[ZEITFENSTER] Sensorstatus keine Bewegung: volle Wartezeit beginnt jetzt neu.");
     }
@@ -179,7 +373,7 @@ function nachEigenerQuittierung() {
   zeitfensterPruefen();
   fertig = false;
   ruheSeit = null;
-  if (zeitStatus === 1 && bewegung === 0) {
+  if (zeitStatus === 1 && bewegung === 0 && !pauseLaeuft()) {
     ruheSeit = jetzt();
     print("[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
   } else if (zeitStatus !== 1) {
@@ -368,12 +562,12 @@ function empfangen(event, result) {
   } else {
     if (bewegung !== 0) {
       neuerZyklus();
-      if (zeitStatus === 1) {
+      if (zeitStatus === 1 && !pauseLaeuft()) {
         ruheSeit = jetzt();
         print("Keine Bewegung. Ab jetzt", INAKTIV_MINUTEN, "Minuten Wartezeit.");
       } else {
         ruheSeit = null;
-        print("Keine Bewegung. Countdown pausiert: ausserhalb der Aktivzeit oder Uhrzeit unklar.");
+        print("Keine Bewegung. Countdown pausiert: Schlafpause, ausserhalb der Aktivzeit oder Uhrzeit unklar.");
       }
     }
     bewegung = 0;
@@ -490,6 +684,7 @@ function quittierungPruefen() {
 
 function pruefen() {
   zeitfensterPruefen();
+  let pausiert = pausePruefen();
   // Lokale Schaltung und Wiederholungsversuche brauchen keine Internetverbindung.
   sirenePruefen();
   if (sendet) return;
@@ -516,7 +711,7 @@ function pruefen() {
   }
   // Keine neue Kette parallel zur noch quittierbaren eigenen Vorstufe.
   if (eigeneReceipt !== "") return;
-  if (zeitStatus !== 1 || bewegung !== 0 || ruheSeit === null || fertig) return;
+  if (pausiert || zeitStatus !== 1 || bewegung !== 0 || ruheSeit === null || fertig) return;
   if (zeit - ruheSeit < INAKTIV_MINUTEN * 60) return;
   fertig = true;
   stufeStarten(1, "");
@@ -569,6 +764,7 @@ function starten() {
     print("STOPP: Bluetooth-Scan konnte nicht gestartet werden. Bluetooth pruefen.");
     return;
   }
+  pauseStarten();
   Timer.set(5000, true, pruefen);
   Timer.set(5000, true, statusAusgeben);
   print("Taegliche Aktivzeit:", ZEITFENSTER_NUTZEN ? AKTIV_VON + " bis " + AKTIV_BIS : "rund um die Uhr");
@@ -615,6 +811,12 @@ function statusAusgeben() {
       text = "Alarmstufe " + alarmStufe + ": Warte auf Quittierung (" + wer +
         "). Verbleibend: " + restzeitText(quittFrist - zeit);
     }
+  } else if (pauseLaeuft()) {
+    zustand = "SCHLAFPAUSE";
+    text = !pauseGeladen ? "Pausenstatus noch nicht geladen. Neue Alarme pausiert." :
+      pauseAenderung ? "Pausenaenderung wird gespeichert. Noch keine Bestaetigung." :
+      pauseBisLaufzeit === null ? "Gespeicherte Schlafpause. Warte auf gueltige Geraetezeit." :
+      "Schlafpause aktiv. Restzeit: " + restzeitText(pauseBisLaufzeit - zeit) + ". Danach volle Wartezeit neu.";
   } else if (zeitStatus === -1) {
     zustand = "UHRZEIT";
     text = "Uhrzeit nicht synchronisiert. Neue Alarme pausiert; Geraetezeit/SNTP pruefen.";

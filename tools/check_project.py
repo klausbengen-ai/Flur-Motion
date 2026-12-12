@@ -10,4 +10,8 @@ for field in ["host","mac","appToken","ownKey","friendKey","phone"]:
  assert tag,"Missing input: "+field
  value=re.search(r'\bvalue="([^"]*)"',tag.group(0))
  assert value is None or value.group(1)=="","Personal input must be empty: "+field
-print("Templates match; personal input fields are empty.")
+script=(root/"Shelly_Flur_Pushover_15min.js").read_text(encoding="utf-8")
+pause=re.search(r'^let PAUSEN_SEITE = ([^\n]*);$',script,re.M)
+assert pause,"Embedded pause page missing"
+assert json.loads(pause.group(1))==(root/"web/pause.html").read_text(encoding="utf-8"),"Pause page differs"
+print("Templates and embedded pause page match; personal input fields are empty.")

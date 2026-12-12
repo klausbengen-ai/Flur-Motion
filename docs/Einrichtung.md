@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 10.12.2026 · Version 1.5
+Stand: 12.12.2026 · Version 1.6
 
 ## Öffnen
 
@@ -107,6 +107,65 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
+## Schlaf- und Abwesenheitspause am Smartphone - Version 1.6
+
+Nach Installation der neuen Skriptfassung bietet die Shelly eine eigene mobile
+Bedienseite an. In der HTML-Einrichtung verbinden, das vorhandene Flur-Skript
+in der Liste auswählen und **Schlafpause öffnen** anklicken. Den angezeigten
+Bedienlink auf dem Smartphone als Lesezeichen speichern. Er hat die Form:
+`http://<Shelly-IP>/script/<Skript-ID>/flurwache`.
+Im Heim-WLAN ist kein VPN nötig. Unterwegs zuerst per WireGuard mit dem Heimnetz
+verbinden. Die Bedienseite liegt auf der Shelly und enthält keine Pushover-Schlüssel.
+Zugriff nur über das eigene Heimnetz beziehungsweise VPN vorsehen. Ist die
+Geräte-Anmeldung aktiviert, gilt sie auch für die Bedienseite; bei Nachfrage
+Benutzer admin und das Shelly-Gerätekennwort verwenden.
+
+Die Bedienseite bietet **1 Stunde**, **3 Stunden**, **eigene Minuten (1-1440)**,
+**bis zu einer Uhrzeit** und **Pause beenden**. Die Uhrzeitangabe wird nach der
+Shelly-Gerätezeit interpretiert; eine bereits vergangene Uhrzeit gilt für morgen.
+Die bestätigte Endzeit wird zusätzlich nach der Uhrzeit des Smartphones angezeigt.
+Shelly-Zeitzone korrekt einstellen und Gerätezeit prüfen.
+
+Erst die grüne Meldung **Pause gespeichert bis ...** bestätigt den Erfolg. Bei
+Zeitüberschreitung oder Verbindungsfehlern ist der Ausgang unbekannt; den Status
+neu abrufen. Eine fehlgeschlagene Speicherung wird ausdrücklich abgelehnt und
+stellt den vorherigen Zustand wieder her. Mehrere gleichzeitige Änderungen werden
+nicht übereinandergeschrieben. Danach dürfen Browser und VPN geschlossen werden:
+Die Shelly verwaltet die Pause selbst.
+
+**Während einer bestätigten Pause:** keine neuen Alarmketten, keine neuen Push-
+Alarme und keine neue Sirenenaktivierung. Bewegung wird weiter ausgewertet. Die
+restliche bisherige Inaktivitätszeit wird verworfen. Nach dem automatischen oder
+manuellen Ende beginnt die volle Inaktivitätszeit neu, wenn die Aktivzeit gilt und
+der Sensorzustand „Keine Bewegung“ bekannt ist. Ohne auswertbaren Zustand wartet
+die Überwachung auf eine Sensormeldung; bei Bewegung auf „Keine Bewegung“.
+Eine Schlafpause, die über 08:00 Uhr hinausreicht, hat Vorrang vor der morgendlichen
+Aktivierung. Nachts werden weiterhin keine neuen Ketten begonnen.
+
+**Beispiel Schlaf:** 18:40 Uhr drei Stunden pausieren -> Pause bis 21:40 Uhr.
+Dann beginnt bei bekanntem Ruhezustand die volle Wartezeit von 120 Minuten.
+Um 22:00 Uhr beginnt aber bereits die Nachtpause. Erst ab 08:00 Uhr morgens
+beginnt die volle Wartezeit wieder; bei unverändertem Ruhezustand ist der nächste
+Alarm frühestens ungefähr um 10:00 Uhr möglich. Wer früher aufwacht, kann die
+Pause manuell beenden. Dies setzt die normale Nachtpause nicht außer Kraft.
+
+**Eine Pause ersetzt keine Quittierung.** Während einer laufenden Alarmkette,
+eines zugehörigen Schaltvorgangs oder einer noch nachträglich quittierbaren
+Nachricht wird die Pause mit einem Hinweis abgelehnt. Zuerst in Pushover quittieren.
+Eine bereits eingeschaltete Sirene wird durch die Pause nicht ausgeschaltet.
+
+Der Endzeitpunkt wird unter `flurwache_pause_v1` im Shelly-KVS gespeichert.
+So überlebt die bestätigte Pause einen Skript- oder Geräteneustart. Nach Neustart
+wird gegebenenfalls auf eine gültige Gerätezeit gewartet. Ist der gespeicherte
+Pausenstatus nicht lesbar oder ungültig, werden neue Alarme bis zur Klärung
+zurückgehalten und der Fehler protokolliert. Es wird nicht bei jedem Tick in den
+Flash geschrieben. Alarmkennungen und bereits laufende Alarmketten bleiben wie
+bisher ausschließlich im Arbeitsspeicher; die neue Speicherung betrifft nur die Pause.
+
+Die Installations-JSON enthält die allgemeinen Alarmwerte. Sie ist kein Ersatz
+für den Live-Befehl **Pause starten** und speichert keine aktuell laufende Pause.
+Die vorhandene Version muss zuerst auf der Steckdose aktualisiert werden.
 
 ## Sirene an der Skript-Steckdose – Version 1.5
 
@@ -275,8 +334,8 @@ schritte. Bewegungs- und Alarmmeldungen stehen weiterhin in der Shelly-Konsole.
 
 ## Grenzen und Prüfung
 
-Es gibt eine tägliche Aktivzeit/Ruhepause, aber keine Abwesenheitspause, permanente
-Alarmhistorie oder gesonderte
+Es gibt eine tägliche Aktivzeit/Ruhepause und eine zeitlich begrenzte Schlaf-
+und Abwesenheitspause. Es gibt keine permanente Alarmhistorie oder gesonderte
 Überwachung ausbleibender Sensor-Telegramme. Verschlüsselte BLE-Nutzdaten werden von
 diesem Skript nicht entschlüsselt. Nach Neustart beginnen Erfassung und lokale
 Zustände neu. Ohne Strom oder Internet besteht keine durchgehende Alarmzustellung.
@@ -302,8 +361,13 @@ Für Version 1.5 wurden 16 Sirenen-Abläufe und sieben Prüfungen der
 Sirenen-Einrichtung simuliert, einschließlich nachträglicher eigener Quittierung,
 Schaltfehlern, überlappenden Schaltbefehlen und Timerkonflikten.
 
+Für Version 1.6 wurden zusätzlich 20 Schlafpausen-Szenarien simuliert, einschließlich
+18:40-Uhr-Beispiel, Speicherung, Neustart, Nachtgrenze und fehlgeschlagener Bestätigung.
+
 ## Technische Quellen
 
+- Shelly HTTPServer: https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/HTTPServer/
+- Shelly KVS: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/KVS/
 - Shelly Switch-API: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Switch/
 - Shelly Script-API: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/
 - Shelly Fehlercodes: https://shelly-api-docs.shelly.cloud/gen2/General/CommonErrors/

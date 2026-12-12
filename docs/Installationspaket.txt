@@ -1,5 +1,5 @@
-FLURWACHE - INSTALLATIONSPAKET v1.5
-Stand: 10.12.2026
+FLURWACHE - INSTALLATIONSPAKET v1.6
+Stand: 12.12.2026
 
 SCHNELLSTART UNTER WINDOWS
 
@@ -63,6 +63,22 @@ SHA256SUMS.txt                   Pruefsummen der Paketdateien
 Die separate .js-Datei ist die allgemeine Vorlage mit 15 Minuten Testwartezeit
 und deaktivierter Sirene. Verwende fuer DEINE 120-Minuten-Konfiguration das
 vollstaendige Skript, das die HTML-Anwendung nach dem JSON-Import erzeugt.
+
+SCHLAFPAUSE AM SMARTPHONE
+
+Nach Installation in der HTML-Einrichtung dein vorhandenes Flur-Skript auswaehlen
+und "Schlafpause oeffnen" anklicken. Den angezeigten Link auf dem Smartphone im
+Heim-WLAN oder nach Verbindung per VPN oeffnen und als Lesezeichen speichern.
+
+1 oder 3 Stunden, eigene Minuten oder bis zu einer Uhrzeit pausieren. Erst die
+gruene Speicherbestaetigung gilt. Danach kannst du Browser und VPN schliessen.
+Die Pause endet automatisch und ueberlebt einen Neustart. Danach beginnt die
+volle Wartezeit innerhalb der Aktivzeit neu. Eine laufende Alarmkette muss zuerst
+in Pushover quittiert werden. Die JSON-Datei aktiviert keine Live-Pause.
+
+Beispiel: 18:40 drei Stunden schlafen -> Pause bis 21:40; um 22:00 beginnt bereits
+die Nachtpause. Am Morgen ab 08:00 volle 120 Minuten neu, bei unveraendertem
+Ruhezustand also fruehestens um ca. 10:00 Uhr ein Alarm.
 
 PERSOENLICHE EINSTELLUNGEN SICHERN
 

@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.5 als ZIP](dist/Flurwache_Installationspaket_v1.5.zip?raw=1)**
+**[Komplettes Installationspaket v1.6 als ZIP](dist/Flurwache_Installationspaket_v1.6.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -96,6 +96,20 @@ des anderen Alarms bei Quittierung abgebrochen. Die Anwendung prüft vor der
 Übertragung auf störende automatische Ein-/Ausschalt-Timer. Details und Grenzen
 stehen in der [Einrichtung](docs/Einrichtung.md#sirene-an-der-skript-steckdose--version-15).
 
+## Schlafpause direkt am Smartphone
+
+Seit Version 1.6 stellt das laufende Skript eine mobile Seite bereit:
+`http://<Shelly-IP>/script/<Skript-ID>/flurwache`. In der Einrichtung wird der Link
+nach Auswahl des installierten Flur-Skripts angezeigt. Zuhause im WLAN öffnen,
+unterwegs über ein eingerichtetes VPN ins Heimnetz.
+
+Für 1 oder 3 Stunden, eigene Minuten oder bis zu einer Uhrzeit pausieren. Erst die
+Speicherbestätigung gilt. Die Pause endet automatisch; danach startet die volle
+Wartezeit innerhalb der Aktivzeit neu. Das Ende wird im KVS gespeichert und nach
+Neustart wieder gelesen. Eine laufende Alarmkette muss zuerst quittiert werden.
+Bei unbekanntem Speicherstatus oder unklarer Gerätezeit werden neue Ketten
+zurückgehalten. Details: [Einrichtung](docs/Einrichtung.md).
+
 ## Eigene Daten
 
 Diese Projektfassung enthält keine persönlichen Pushover-Schlüssel,
@@ -111,7 +125,8 @@ Repository zu übernehmen. Die .gitignore enthält dafür typische Dateinamen.
 Dies ist eine ergänzende Test- und Automatisierungslösung. Strom, Netzwerk,
 Internet, Sensor-Empfang und Pushover müssen funktionieren. Ausbleibende
 Sensor-Telegramme werden nicht gesondert überwacht. Nach einem Skript-/Geräte-
-neustart gehen lokale Timer und Alarmkennungen verloren. Verschlüsselte
+neustart gehen lokale Timer und Alarmkennungen verloren. Bestätigte Schlafpausen
+werden separat gespeichert und bei gültiger Gerätezeit fortgesetzt. Verschlüsselte
 BTHome-Nutzdaten werden nicht entschlüsselt. Ein erfolgreicher Upload oder ein
 laufendes Skript beweist noch keine Alarmzustellung; beide Stufen praktisch testen.
 
@@ -125,8 +140,12 @@ laufendes Skript beweist noch keine Alarmzustellung; beide Stufen praktisch test
 ## Entwicklung und Prüfung
 
 Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei.
-Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
+Nach Änderungen an `web/pause.html` zuerst `python3 tools/sync_pause_page.py`
+ausführen. Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
 die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
+
+`node tests/pause.cjs` prüft 20 zusätzliche Pausen-Szenarien mit simuliertem
+HTTPServer und KVS, ohne echte Gerätezugriffe.
 
 `node tests/siren.cjs` prüft 16 zusätzliche Sirenen-Szenarien mit simulierten
 Schaltbefehlen, Pushover-Antworten und Schaltfehlern.
@@ -151,4 +170,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 10.12.2026 · Anwendung 1.5.
+Stand: 12.12.2026 · Anwendung 1.6.
