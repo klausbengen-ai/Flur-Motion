@@ -1,7 +1,7 @@
 from shelly_strings import assert_supported_strings
 from shelly_web import assert_web_assets
 from pathlib import Path
-import json,re
+import json,re,hashlib
 root=Path(__file__).resolve().parents[1]
 page=(root/"index.html").read_text(encoding="utf-8")
 match=re.search(r'<script type="application/json" id="scriptTemplate">(.*?)</script>',page,re.S)
@@ -16,3 +16,12 @@ script=(root/"Shelly_Flur_Pushover_15min.js").read_text(encoding="utf-8")
 assert_supported_strings(script)
 assert_web_assets(script,root)
 print("Templates and bounded mobile UI responses match; personal input fields are empty.")
+
+source=(root/'src/Flurwache.js').read_text(encoding='utf-8')
+assert_supported_strings(source)
+assert_web_assets(source,root)
+build=json.loads((root/'tools/runtime-build.json').read_text())
+assert hashlib.sha256(source.encode()).hexdigest()==build['source_sha256'],'Readable source not built'
+assert hashlib.sha256(script.encode()).hexdigest()==build['deployment_sha256'],'Deployment differs from build'
+assert len(script.encode())<=25000,'Project source budget exceeded (not a device heap limit)'
+print('Readable source and compact runtime build hashes verified.')

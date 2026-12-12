@@ -1,5 +1,14 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.2
+FLURWACHE - INSTALLATIONSPAKET v1.6.3
 Stand: 12.12.2026
+
+KOMPAKTE GERÄTEFASSUNG 1.6.3
+
+Vorherige Fassung konnte bereits beim Start wegen Speichermangels stoppen.
+Die neue Gerätefassung ist rund 40 Prozent kleiner (Quelltextgröße, keine
+Messung des freien Arbeitsspeichers). Alle Funktionen bleiben enthalten.
+Neue HTML öffnen, bisherige JSON laden, Code erzeugen und Skript #1 ersetzen.
+Nach dem Start Status aktualisieren: Jetzt werden auch Speicherwerte angezeigt.
+Ein echter Start-/Alarmtest bleibt erforderlich. Ein gestopptes Skript überwacht nicht.
 
 BEDIENSEITE KORRIGIERT (VERSION 1.6.2)
 

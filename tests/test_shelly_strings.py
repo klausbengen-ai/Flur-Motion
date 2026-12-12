@@ -29,6 +29,6 @@ class ShellyStringTests(unittest.TestCase):
         source=(ROOT/'Shelly_Flur_Pushover_15min.js').read_text()
         assert_supported_strings(source)
         start,parts=assert_web_assets(source,ROOT)
-        self.assertIn('für',''.join(parts).lower())
+        self.assertIn('bestätigt',''.join(parts).lower())
 
 if __name__=='__main__':unittest.main()

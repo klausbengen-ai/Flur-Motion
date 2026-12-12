@@ -1,0 +1,8 @@
+{
+  "version": "1.6.3",
+  "terser": "5.51.4",
+  "source_sha256": "983a08d63f8378d344c6d811afaaace461c75a6b77a70f42ba236d8583273228",
+  "deployment_sha256": "ce0ecdb8b776c89e9db50a2dbbb7e6f3d3f5a7e6169b906bd54e1d153d320559",
+  "source_bytes": 38731,
+  "deployment_bytes": 23951
+}

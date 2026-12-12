@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 12.12.2026 · Version 1.6.2
+Stand: 12.12.2026 · Version 1.6.3
 
 ## Öffnen
 
@@ -107,6 +107,41 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
+## Speichermangel beim Start – kompakte Gerätefassung 1.6.3
+
+Das echte Gerät konnte Version 1.6.2 bereits beim Start mit „Script ran out of
+memory“ stoppen. Ein gestopptes Skript überwacht nicht. Die bisherigen Simulationen
+haben den JavaScript-Speicherpool der Shelly nicht nachgebildet. Der genaue
+Speicherbedarf ist geräte- und firmwareabhängig; eine erfolgreiche Simulation
+bestätigt keinen erfolgreichen Gerätebetrieb.
+
+Version 1.6.3 verkleinert die Gerätefassung von **40.147 auf 23.951 UTF-8-Bytes**
+(ungefähr 40 Prozent weniger Quelltext). Die Bedienseite ist zusätzlich kompakter.
+Die Prozentzahl bezieht sich auf die Datei, nicht auf eine gemessene Heap-Ersparnis.
+Der lesbare Quelltext liegt im GitHub-Projekt unter `src/Flurwache.js`; die
+HTML-Anwendung verwendet die kompakte Gerätefassung. Ein Build-Werkzeug entfernt
+Kommentare/Leerraum und kürzt interne Namen. Öffentliche Einstellungen und
+Objekt-/API-Feldnamen bleiben erhalten; logische Kompressionsoptimierungen sind
+ausgeschaltet. Alle 61 Alarm-/Sirenen-/Zeitfenster-/Pausenszenarien wurden sowohl
+mit dem lesbaren Quelltext als auch mit dem tatsächlich auszuliefernden Code
+simuliert. Die Konfigurationsfelder einschließlich des Wiederholungsabstands
+wurden ebenfalls mit erzeugtem Code geprüft.
+
+**Aktualisieren:** Die neue HTML öffnen, die bisherige JSON mit den Schlüsseln
+laden, den Code neu erzeugen und das bestehende Skript **#1** gezielt aktualisieren.
+Nicht den großen lesbaren Entwicklungsquelltext auf das Gerät kopieren.
+Nach dem Start **Status aktualisieren** anklicken. Die Einrichtung protokolliert
+`mem_used`, `mem_peak` und `mem_free`, soweit die Firmware sie liefert.
+`mem_free` beschreibt den gemeinsamen JavaScript-Pool, nicht den gesamten
+freien Gerätespeicher. Bei erneutem Fehler den Start-/Statuslog bereitstellen.
+Die Funktionen, Zeiten und das JSON-Format bleiben gleich. Eine Pause ist erst
+nach laufendem Skript und grüner Speicherbestätigung gesetzt.
+
+Der reale Start, die Speicherreserve und der Betrieb mit Pushover/BLU Motion
+müssen auf der Shelly geprüft werden. Der neue Download allein aktiviert nichts.
+Quelle für Status-/Fehlerfelder:
+https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#status
 
 ## Bedienseite: „Response body too large“ – Version 1.6.2
 

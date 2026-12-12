@@ -5,7 +5,7 @@ from pathlib import Path
 import json,re
 root=Path(__file__).resolve().parents[1]
 start,parts=source_assets(root)
-p=root/'Shelly_Flur_Pushover_15min.js'
+p=root/'src/Flurwache.js'
 s=p.read_text(encoding='utf-8')
 for key,value in [('PAUSEN_START',start),('PAUSEN_TEILE',parts)]:
     s,count=re.subn(r'^let '+key+r' = [^\n]*;$',lambda _: 'let '+key+' = '+json.dumps(value,ensure_ascii=False)+';',s,flags=re.M)

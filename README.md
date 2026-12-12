@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.2 als ZIP](dist/Flurwache_Installationspaket_v1.6.2.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.3 als ZIP](dist/Flurwache_Installationspaket_v1.6.3.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -22,6 +22,18 @@ automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
 Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
+## Speichermangel beim Start: kompakte Fassung 1.6.3
+
+Version 1.6.2 konnte auf dem echten Gerät bereits beim Start mit „out_of_memory“
+stoppen. Die Gerätefassung ist von 40.147 auf 23.951 UTF-8-Bytes verkleinert (40 %
+weniger Quelltext; keine gemessene Heap-Ersparnis). Die Bedienseite ist kompakter.
+Der lesbare Entwicklungsquelltext liegt unter `src/Flurwache.js`; auf das Gerät
+gehört die von der HTML erzeugte kompakte Fassung. Die Einstellungen/JSON bleiben
+kompatibel. Die Einrichtung zeigt bei Statusabfragen belegten Speicher, Spitzenwert
+und freien gemeinsamen JS-Pool an. 61 Szenarien bestehen mit beiden Codefassungen.
+Realer Start und Speicherreserve müssen weiterhin auf dem Gerät geprüft werden.
+[Offizielle Statusfelder](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#status).
 
 ## Smartphone-Seite: Antwortgröße korrigiert (1.6.2)
 
@@ -163,9 +175,26 @@ laufendes Skript beweist noch keine Alarmzustellung; beide Stufen praktisch test
 ## Entwicklung und Prüfung
 
 Die HTML-Datei enthält dieselbe Skriptvorlage wie die separate JavaScript-Datei.
-Nach Änderungen an `web/pause.html` zuerst `python3 tools/sync_pause_page.py`
-ausführen. Nach Änderungen an der Skriptdatei synchronisiert `python3 tools/sync_template.py`
-die eingebettete Vorlage. Dafür sind keine Python-Zusatzpakete erforderlich.
+Der lesbare Quelltext liegt in `src/Flurwache.js`. Für einen neuen Build:
+
+```sh
+npm ci
+python3 tools/sync_pause_page.py
+npm run build:runtime
+python3 tools/sync_template.py
+python3 tools/check_project.py
+```
+
+Terser ist nur ein Entwicklungswerkzeug auf dem Rechner. Der Build deaktiviert
+logische Kompression und Eigenschaftsumbenennung. Interne globale/lokale Namen
+werden gekürzt, öffentliche Konstanten bleiben erhalten. `runtime-symbols.json`
+ermöglicht den Tests den Zugriff auf interne Zustände. `runtime-build.json`
+verknüpft lesbaren Quelltext und Gerätefassung über SHA-256. Das Projektbudget
+von 25.000 Quelltextbytes ist keine allgemeine Shelly-Speichergrenze.
+
+Die Tests laufen standardmäßig gegen die ausgelieferte kompakte Fassung.
+Mit `FLURWACHE_TEST_READABLE=1` werden dieselben Szenarien gegen den lesbaren
+Quelltext ausgeführt. Die HTML braucht zum Erzeugen/Übertragen keine Bibliothek.
 
 `node tests/pause.cjs` prüft 20 zusätzliche Pausen-Szenarien mit simuliertem
 HTTPServer und KVS, ohne echte Gerätezugriffe.
@@ -193,4 +222,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 12.12.2026 · Anwendung 1.6.2.
+Stand: 12.12.2026 · Anwendung 1.6.3.

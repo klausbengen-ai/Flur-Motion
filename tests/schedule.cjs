@@ -1,7 +1,10 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert/strict');
 process.env.TZ='Europe/Berlin';
 const path=require('path');
-const source=fs.readFileSync(path.join(__dirname,'..','Shelly_Flur_Pushover_15min.js'),'utf8').replace('FREUND_USER_KEY_EINTRAGEN','F'.repeat(30));
+const readable=process.env.FLURWACHE_TEST_READABLE==='1';
+const symbols=readable?{}:require('../tools/runtime-symbols.json');
+const translate=expr=>expr.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g,name=>symbols['$'+name]||name);
+const source=fs.readFileSync(path.join(__dirname,'..',readable?'src/Flurwache.js':'Shelly_Flur_Pushover_15min.js'),'utf8').replace('FREUND_USER_KEY_EINTRAGEN','F'.repeat(30));
 let checks=0;
 function test(name,fn){fn();checks++;console.log('PASS '+name);}
 function boot(iso,opts={}){
@@ -13,11 +16,11 @@ function boot(iso,opts={}){
  let code=source.replace('APP_TOKEN_EINTRAGEN','A'.repeat(30)).replace('USER_KEY_EINTRAGEN','B'.repeat(30));
  for(const [name,value] of Object.entries(opts))code=code.replace(new RegExp('^let '+name+' = [^\\n]*;[^\\n]*$','m'),'let '+name+' = '+JSON.stringify(value)+';');
  const c=vm.createContext({print:(...x)=>logs.push(x.join(' ')),
- Shelly:{getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{if(method.startsWith('KVS.')){const item={method,args,callback};localCalls.push(item);if(opts.deferKvs)kvPending.push(item);else kvReply(item,method==='KVS.Get'?(opts.readError||0):(opts.writeError||0));return;}calls.push({wall,uptime,method,args,stage:vm.runInContext('alarmStufe',c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
+ Shelly:{getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{if(method.startsWith('KVS.')){const item={method,args,callback};localCalls.push(item);if(opts.deferKvs)kvPending.push(item);else kvReply(item,method==='KVS.Get'?(opts.readError||0):(opts.writeError||0));return;}calls.push({wall,uptime,method,args,stage:vm.runInContext(translate('alarmStufe'),c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
  HTTPServer:{registerEndpoint:(name,handler)=>{endpoint=handler;return "/script/1/"+name;}},
  Timer:{set:(...args)=>{timers.push(args);return timers.length;}},BLE:{Scanner:{SCAN_RESULT:1,INFINITE_SCAN:-1,Subscribe:()=>{},Start:()=>true}}});
  vm.runInContext('String.prototype.at=function(i){return this.charCodeAt(i);};',c);vm.runInContext(code,c);
- const ev=expr=>vm.runInContext(expr,c);
+ const ev=expr=>vm.runInContext(translate(expr),c);
  function noMotion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x00"}});');}
  function motion(){ev('empfangen(1,{addr:SENSOR_MAC,rssi:-65,service_data:{fcd2:"\\x40\\x21\\x01"}});');}
  function advance(sec){for(let left=sec;left>0;){const step=Math.min(5,left);left-=step;wall+=step;uptime+=step;ev('pruefen();statusAusgeben();');}}
