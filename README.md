@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.1 als ZIP](dist/Flurwache_Installationspaket_v1.6.1.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.2 als ZIP](dist/Flurwache_Installationspaket_v1.6.2.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -22,6 +22,20 @@ automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
 Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
+## Smartphone-Seite: Antwortgröße korrigiert (1.6.2)
+
+Die Meldung „Response body too large“ aus Version 1.6.1 wird durch kleine,
+aufeinanderfolgende Seitenantworten vermieden. Jede bleibt unter dem vorsorglichen
+Projektbudget von 900 UTF-8-Bytes; dies ist keine allgemeine Firmwaregrenze.
+Der bisherige Bedienlink und die Einstellungs-JSON bleiben gültig. Ein Update
+ersetzt den Code im vorhandenen Flur-Skript, beispielsweise #1 bei `/script/1/flurwache`.
+Erst der erfolgreiche Start und eine grüne Speicherbestätigung bestätigen eine Pause.
+`node tests/web_transport.cjs` prüft die Antwortteile unter einer simulierten
+1-KB-Grenze. `python3 tests/test_shelly_web.py` prüft neun Transport-/UTF-8-Fälle.
+Zusätzlich wurde der vollständige Ladevorgang lokal im Browser simuliert.
+Ein echter Shelly-Test ist weiter erforderlich.
+Siehe [HTTPServer](https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/HTTPServer/).
 
 ## Startfehler aus Version 1.6 behoben
 
@@ -179,4 +193,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 12.12.2026 · Anwendung 1.6.1.
+Stand: 12.12.2026 · Anwendung 1.6.2.

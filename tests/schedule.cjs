@@ -24,7 +24,7 @@ function boot(iso,opts={}){
  function reply(data,error=0,code=200){const item=pending.shift();assert(item,'expected pending HTTP');item.callback({code,body:JSON.stringify(data)},error);}
  function setClock(valid){clock=valid;ev('pruefen();statusAusgeben();');}
  function jump(iso){wall=Date.parse(iso)/1000;ev('pruefen();statusAusgeben();');}
- function control(body,options={}){const response={sent:false,send(){this.sent=true;}};endpoint({method:options.method||'POST',query:options.query||'',headers:options.noHeader?[]:[['X-Flurwache-Control','1']],body:typeof body==='string'?body:JSON.stringify(body)},response);return response;}
+ function control(body,options={}){const response={sent:false,send(){if(Buffer.byteLength(this.body||'','utf8')>1024){this.code=500;this.body='Response body too large';}this.sent=true;}};endpoint({method:options.method||'POST',query:options.query||'',headers:options.noHeader?[]:[['X-Flurwache-Control','1']],body:typeof body==='string'?body:JSON.stringify(body)},response);return response;}
  return {ev,noMotion,motion,advance,reply,setClock,jump,calls,logs,timers,localCalls,control,replyKvs:(error=0)=>{const item=kvPending.shift();assert(item);kvReply(item,error);},get savedPause(){return saved;},replySwitch:(error=0)=>{const item=switchPending.shift();assert(item);switchReply(item,error);},get relay(){return relay;},get nextHTTP(){return pending[0];},get pending(){return pending.length;}};
 }
 module.exports={boot};

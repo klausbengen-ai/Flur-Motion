@@ -1,5 +1,13 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.1
+FLURWACHE - INSTALLATIONSPAKET v1.6.2
 Stand: 12.12.2026
+
+BEDIENSEITE KORRIGIERT (VERSION 1.6.2)
+
+Behebt die Anzeige "Response body too large": Die Seite wird in kleinen
+Teilen vom Shelly geladen. Alte JSON mit den Schlüsseln weiterverwenden.
+Neue HTML öffnen, JSON laden, gesamten Code neu erstellen und das bestehende
+Flur-Skript aktualisieren. Bei Link /script/1/flurwache ist das Skript #1.
+Danach den bisherigen Bedienlink neu laden. Keine zusätzliche App nötig.
 
 STARTFEHLER AUS VERSION 1.6 BEHOBEN
 

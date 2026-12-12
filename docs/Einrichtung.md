@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 12.12.2026 · Version 1.6.1
+Stand: 12.12.2026 · Version 1.6.2
 
 ## Öffnen
 
@@ -107,6 +107,35 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
+## Bedienseite: „Response body too large“ – Version 1.6.2
+
+Version 1.6.1 lieferte die rund 5,6 KB große Smartphone-Seite in einer einzigen
+HTTP-Antwort. Der Shelly konnte diese Antwort mit „Response body too large“
+ablehnen. Die Meldung wird im Browser angezeigt, stammt aber vom Gerät.
+Version 1.6.2 überträgt eine kleine Startseite und lädt die Bedienseite in
+mehreren Teilen nacheinander. Jede Seitenantwort bleibt unter dem vorsorglichen
+Projektbudget von **900 UTF-8-Bytes**. Das ist keine Angabe einer universellen
+Firmwaregrenze. Es wird nur ein Shelly-Endpunkt benötigt; externe Server oder
+Internetdateien werden für die Bedienseite nicht benötigt.
+
+Die Bedienung, Alarmkette, JSON-Einstellungen und gespeicherte Pausen bleiben
+gleich. Erst nach vollständigem Laden wird der Status abgefragt; ein abgebrochener
+Download zeigt „Pausenstatus unbekannt“ und bestätigt keine Pause. Eine bereits
+im Shelly gespeicherte Pause wird durch ein Ladeproblem nicht aufgehoben.
+
+**Update:** Neue HTML-Anwendung öffnen, die bisherige JSON inklusive der darin
+enthaltenen Schlüssel laden, Werte prüfen und den vollständigen Code neu erstellen.
+Das vorhandene Flur-Skript gezielt aktualisieren, kein weiteres neues anlegen.
+Die Nummer aus deinem bisherigen Bedienlink ist entscheidend: `/script/1/flurwache`
+gehört zu Skript **#1**. Nach bestätigtem Skriptstart denselben Link neu laden.
+Die bisherige JSON mit `application: "Flurwache"` und `version: 1` bleibt kompatibel.
+
+Geprüft mit einer simulierten Antwortgrenze von 1 KB, bytegenauem UTF-8-Zusammenbau
+und einem lokalen HTTP-/Browsertest einschließlich Speichern, Beenden und
+unterbrochenem Download. Der echte Start und Seitenaufruf auf deiner Shelly sind
+weiterhin bei dir zu prüfen. Dokumentation der Endpunkte:
+https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/HTTPServer/
 
 ## Korrektur des Startfehlers in Version 1.6.1
 

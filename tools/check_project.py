@@ -1,4 +1,5 @@
 from shelly_strings import assert_supported_strings
+from shelly_web import assert_web_assets
 from pathlib import Path
 import json,re
 root=Path(__file__).resolve().parents[1]
@@ -13,7 +14,5 @@ for field in ["host","mac","appToken","ownKey","friendKey","phone"]:
  assert value is None or value.group(1)=="","Personal input must be empty: "+field
 script=(root/"Shelly_Flur_Pushover_15min.js").read_text(encoding="utf-8")
 assert_supported_strings(script)
-pause=re.search(r'^let PAUSEN_SEITE = ([^\n]*);$',script,re.M)
-assert pause,"Embedded pause page missing"
-assert json.loads(pause.group(1))==(root/"web/pause.html").read_text(encoding="utf-8"),"Pause page differs"
-print("Templates and embedded pause page match; personal input fields are empty.")
+assert_web_assets(script,root)
+print("Templates and bounded mobile UI responses match; personal input fields are empty.")

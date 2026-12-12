@@ -3,6 +3,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from shelly_strings import assert_supported_strings,unicode_escape_positions
+from shelly_web import assert_web_assets
 
 class ShellyStringTests(unittest.TestCase):
     def test_literal_utf8_is_allowed(self):
@@ -27,8 +28,7 @@ class ShellyStringTests(unittest.TestCase):
     def test_current_full_script_and_page_preserve_utf8(self):
         source=(ROOT/'Shelly_Flur_Pushover_15min.js').read_text()
         assert_supported_strings(source)
-        match=re.search(r'^let PAUSEN_SEITE = ([^\n]*);$',source,re.M)
-        self.assertEqual(json.loads(match.group(1)),(ROOT/'web/pause.html').read_text())
-        self.assertIn('für',json.loads(match.group(1)).lower())
+        start,parts=assert_web_assets(source,ROOT)
+        self.assertIn('für',''.join(parts).lower())
 
 if __name__=='__main__':unittest.main()

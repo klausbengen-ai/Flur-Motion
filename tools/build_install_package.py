@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib, json, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.6.1'
+VERSION = '1.6.2'
 OUTPUT = ROOT / 'dist' / f'Flurwache_Installationspaket_v{VERSION}.zip'
 FILES = {
     'Flurwache_Einrichtung.html': ROOT / 'index.html',
