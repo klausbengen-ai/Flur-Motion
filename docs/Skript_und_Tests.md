@@ -5,23 +5,16 @@ Shelly BLU Motion SBMO-003Z, MAC <SENSOR-MAC>.
 
 ## Einrichtung
 
-1. Das bisherige Empfangstestskript stoppen.
-2. Den kompletten Inhalt von `Shelly_Flur_Pushover_15min.js` in dessen Editor einfuegen.
-3. Oben `PUSHOVER_APP_TOKEN` und `PUSHOVER_USER_KEY` zwischen den Anfuehrungszeichen eintragen.
-   Verwendet werden der Application/API Token und dein eigener User Key aus Pushover.
-   `PUSHOVER_FREUND_KEY` muss den User Key des zweiten Empfaengers enthalten.
-4. `INAKTIV_MINUTEN = 15` ist die Testwartezeit. Fuer drei Stunden spaeter `180` eintragen.
-   `QUITTIER_MINUTEN = 10` ist deine Zeit zum Quittieren.
-   `FREUND_QUITTIER_MINUTEN = 10` ist unabhaengig davon die Zeit fuer deinen Kumpel.
-   `POLL_SEKUNDEN = 30` bestimmt
-   die regelmaessige Statusabfrage; nicht unter fuenf Sekunden setzen.
-   `ALARM_TON = "Alarm"` waehlt fuer beide Alarmstufen den hochgeladenen eigenen Ton.
-   Der Name `Alarm` ist ein Beispiel fuer einen eigenen Ton und muss zum Konto passen.
-   Ein leerer Wert verwendet den persoenlichen Standardton.
-   `TELEFON_KLAUS` kann optional die Rufnummer der ueberwachten Person mit Laendervorwahl enthalten.
-   Nur die Nachricht an den Kumpel erhaelt den Link `Klaus jetzt anrufen`.
-5. Speichern und Starten. Nach Aenderungen jeweils stoppen, speichern und neu starten.
-6. Konsole offen lassen, einmal am Sensor vorbeigehen, dann den Flur verlassen.
+1. Die aktuelle HTML-Einrichtung auf dem Rechner öffnen.
+2. Bisherige JSON laden oder Shelly-IP, Sensor-MAC, App-Token und User Keys beider Empfänger eintragen.
+3. Wartezeit (z. B. 15 Minuten zum Test oder 120 Minuten), Aktivzeit, Quittierungsfristen und Sirene prüfen.
+4. Den kompletten Code mit der HTML erzeugen und das vorhandene Flur-Skript gezielt aktualisieren.
+5. Nach erfolgreichem Start Version, Speicherwerte und Sensor-/Alarmfunktion prüfen.
+6. Den bisherigen Smartphone-Link öffnen. Bei weiteren Änderungen immer neu erzeugen.
+
+Seit Version 1.6.5 enthält die Gerätefassung berechnete Flash-Bytepositionen.
+Darum alle Einstellungen in der HTML ändern, nicht den fertigen Code manuell bearbeiten.
+Die Variablennamen in den folgenden Erklärungen dienen der Zuordnung zu den Einstellungen.
 
 ## Tägliche Aktivzeit und Ruhepause
 
@@ -102,6 +95,56 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
+## Erneuter Start-Speicherfehler – Flash-Bedienseite 1.6.5
+
+Auf dem echten Shelly konnte Version 1.6.4 direkt beim Start mit `out_of_memory`
+abbrechen. Die bisherige Größenbegrenzung des Quelltexts garantierte keine
+hinreichende Laufzeitreserve. Ein gestopptes Skript überwacht nicht.
+
+In Version 1.6.5 werden die große HTML-Seite und der Lader **nicht mehr als globale
+Zeichenketten oder Seitenteil-Array im laufenden Alarmprogramm angelegt**. Sie
+liegen in einem nicht ausgeführten Kommentar-Datenabschnitt der gespeicherten
+Skriptdatei. Erst beim Seitenaufruf liest `Script.GetCode` einen einzelnen
+900-Byte-Datensatz aus der eigenen Datei. Die Antwort enthält maximal 876 Bytes
+Seitendaten. Jeder Datensatz trägt passende Anfangs- und Endkennungen; eine
+falsche Position, falsche Kennung oder Lesestörung liefert nur eine allgemeine
+Fehlermeldung. Programmcode, Pushover-Schlüssel und beliebige Offsets werden über
+die Bedienseite nicht ausgeliefert. Gleichzeitig ist höchstens eine solche
+Leseanfrage aktiv. Während laufender HTTP-Versand-/Abfragevorgänge wird eine neue
+Seiten-Leseanfrage mit 503 abgelehnt; nach dem Vorgang die Seite erneut laden.
+Die Alarmverarbeitung läuft unabhängig von einer fehlgeschlagenen Seitenabfrage.
+
+Die vollständige Datei hat 25.837 Bytes, davon
+6.300 Bytes Flash-Daten und 19.507
+Bytes ausführbarer Quelltext. Die größere gespeicherte Datei ist beabsichtigt.
+Diese Zahlen beschreiben die Dateistruktur, **keine gemessene Heap-Ersparnis**.
+Die tatsächliche Speicherreserve und der Betrieb müssen weiterhin auf dem Gerät
+geprüft werden. Es werden keine zusätzlichen Skripte oder NAS-/Cloud-Webserver
+benötigt. Die harmonisch gestaltete Oberfläche und sämtliche Alarmfunktionen
+bleiben enthalten.
+
+**Installation:** Neue HTML öffnen, alte JSON inklusive Schlüssel laden, alle
+Werte in der Anwendung einstellen und den kompletten Code neu erzeugen. Das
+bestehende Skript #1 gezielt aktualisieren. Die Einrichtung sendet vorher auch
+bei gestopptem Status eine Stop-Anforderung. Nach erfolgreichem Start erscheint
+`[VERSION] Flurwache 1.6.5` in der Konsole; Status/Speicherwerte anschließend prüfen.
+`/script/1/flurwache?status=1` meldet zusätzlich die Laufzeitversion.
+
+**Fertigen Gerätecode nicht nachträglich von Hand bearbeiten.** Die Datei enthält
+berechnete Bytepositionen. Die HTML berechnet sie nach allen Einstellungsänderungen,
+auch bei Umlauten/Emoji und Präfix-Kommentaren, neu. Nach einer Änderung immer neu
+mit der HTML erzeugen. Der vollständige Code einschließlich Datenanhang muss
+unverändert übertragen werden. Eine Positionsabweichung sperrt nur die
+Seitenauslieferung und kann durch korrektes Neugenerieren/Übertragen behoben werden.
+Das JSON-Format bleibt kompatibel; eine Pause gilt erst nach grüner Bestätigung.
+
+Geprüft: Alarm-/Sirenen-/Zeitfenster-/Pausenszenarien gegen beide Codefassungen,
+bytegenaue Flash-Lesezugriffe, falsche Positionen, Lese- und Parallelitätsfehler,
+Unicode-Einstellungen und vollständiger lokaler HTTP-/Browser-Ladevorgang.
+Ein erfolgreicher Test im Simulator ersetzt keinen erfolgreichen Start am Shelly.
+Dokumentierte APIs: https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#scriptgetcode
+und https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/Shelly/#shellygetcurrentscriptid
 
 ## Harmonische Smartphone-Oberfläche – Version 1.6.4
 

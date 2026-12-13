@@ -19,9 +19,10 @@ print("Templates and bounded mobile UI responses match; personal input fields ar
 
 source=(root/'src/Flurwache.js').read_text(encoding='utf-8')
 assert_supported_strings(source)
-assert_web_assets(source,root)
+assert not re.search(r'^let PAUSEN_(?:START|TEILE) =',source,re.M),"UI allocated in readable source"
 build=json.loads((root/'tools/runtime-build.json').read_text())
 assert hashlib.sha256(source.encode()).hexdigest()==build['source_sha256'],'Readable source not built'
 assert hashlib.sha256(script.encode()).hexdigest()==build['deployment_sha256'],'Deployment differs from build'
-assert len(script.encode())<=25000,'Project source budget exceeded (not a device heap limit)'
+assert len(script.encode())<=32000,'Stored script project budget exceeded'
+assert build['executable_bytes']<=20000,'Executable project budget exceeded (not heap limit)'
 print('Readable source and compact runtime build hashes verified.')

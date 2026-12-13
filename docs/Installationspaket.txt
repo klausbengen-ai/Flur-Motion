@@ -1,5 +1,16 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.4
+FLURWACHE - INSTALLATIONSPAKET v1.6.5
 Stand: 12.12.2026
+
+FLASH-BEDIENSEITE 1.6.5
+
+Nach erneutem Start-Speicherfehler wurde die Seitenauslieferung umgebaut:
+Keine große Bedienseite als dauerhafte Zeichenketten/Arrays im Alarmprogramm.
+Die Seite liegt in einem nicht ausgeführten Datenanhang und wird bei Bedarf
+in kleinen geprüften Datensätzen gelesen. Keine weiteren Server/Skripte nötig.
+Gespeicherte Datei ist absichtlich größer; das ist keine Heap-Verbrauchsmessung.
+Neue HTML öffnen, alte JSON laden, Code neu erzeugen und Skript #1 aktualisieren.
+Fertigen Code nicht nachträglich manuell ändern (berechnete Bytepositionen).
+Nach Start Version 1.6.5 und Speicherwerte prüfen. Echter Gerätetest steht aus.
 
 NEUES HANDY-LAYOUT 1.6.4
 

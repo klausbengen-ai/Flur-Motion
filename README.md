@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.4 als ZIP](dist/Flurwache_Installationspaket_v1.6.4.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.5 als ZIP](dist/Flurwache_Installationspaket_v1.6.5.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -23,6 +23,27 @@ Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
 
+## Speicherentlastung durch Flash-Bedienseite 1.6.5
+
+Nach erneutem `out_of_memory` bei 1.6.4 wurde die Seitenauslieferung umgebaut.
+Die HTML-Seite und der Lader stehen nicht mehr als dauerhafte JS-Zeichenketten/
+Arrays im Alarmprogramm. Sie liegen als nicht ausgeführte Daten im gespeicherten
+Skript und werden erst bei Bedarf einzeln mit `Script.GetCode` gelesen.
+900-Byte-Datensätze mit Anfangs-/Endkennung liefern höchstens 876 Bytes Nutzdaten.
+Falsche Positionen, Lesefehler und parallele Seiten-Leseanfragen werden abgefangen;
+kein beliebiger Programmcode wird über diesen Endpunkt ausgeliefert.
+
+Datei insgesamt: 25.837 Bytes; ausführbarer Quelltext: 19.507 Bytes; Flash-Daten:
+6.300 Bytes. Das ist keine Messung des Heap-Verbrauchs. Reale Speicherreserve und
+Start-/Alarmbetrieb bleiben auf dem Shelly zu prüfen. Das harmonische Layout,
+die Alarmfunktionen, die bisherige JSON und der Bedienlink bleiben erhalten.
+
+Neue HTML verwenden, JSON laden, Code neu erzeugen und Skript #1 aktualisieren.
+**Fertigen Gerätecode nicht manuell ändern:** Bytepositionen werden vom Generator
+nach allen Einstellungen berechnet. Die Startkonsole zeigt `[VERSION] Flurwache 1.6.5`.
+[Script.GetCode](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#scriptgetcode)
+und [eigene Skript-ID](https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/Shelly/#shellygetcurrentscriptid).
+
 ## Ruhigere Smartphone-Oberfläche 1.6.4
 
 Zwei übersichtliche Karten, einheitliche Textkanten und gleichmäßige Spalten für
@@ -33,7 +54,7 @@ Die Gerätefassung hat 24.572 Quelltextbytes; die echte Speicherreserve nach dem
 Update bleibt auf dem Shelly zu prüfen. Den Code mit der neuen HTML neu erzeugen,
 Skript #1 aktualisieren und den bisherigen Bedienlink erneut öffnen.
 
-![Beispielansicht der Smartphone-Bedienseite](docs/Flurwache_Handy_v1.6.4.png)
+![Beispielansicht der Smartphone-Bedienseite](docs/Flurwache_Handy_v1.6.5.png)
 
 Beispielansicht mit simuliertem Status; kein Live-Gerätebild.
 
@@ -199,12 +220,16 @@ python3 tools/sync_template.py
 python3 tools/check_project.py
 ```
 
+`sync_pause_page.py` erzeugt ASCII-Flash-Datensätze in `web/flash-resource.txt`.
+`build:runtime` hängt sie als Kommentar an und berechnet die Byteposition neu.
+
 Terser ist nur ein Entwicklungswerkzeug auf dem Rechner. Der Build deaktiviert
 logische Kompression und Eigenschaftsumbenennung. Interne globale/lokale Namen
 werden gekürzt, öffentliche Konstanten bleiben erhalten. `runtime-symbols.json`
 ermöglicht den Tests den Zugriff auf interne Zustände. `runtime-build.json`
-verknüpft lesbaren Quelltext und Gerätefassung über SHA-256. Das Projektbudget
-von 25.000 Quelltextbytes ist keine allgemeine Shelly-Speichergrenze.
+verknüpft lesbaren Quelltext und Gerätefassung über SHA-256. Die Projektbudgets
+von 20.000 ausführbaren Quelltextbytes und 32.000 gespeicherten Dateibytes sind
+keine allgemeinen Shelly-Speichergrenzen und ersetzen keine Heap-Messung.
 
 Die Tests laufen standardmäßig gegen die ausgelieferte kompakte Fassung.
 Mit `FLURWACHE_TEST_READABLE=1` werden dieselben Szenarien gegen den lesbaren
@@ -236,4 +261,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 13.12.2026 · Anwendung 1.6.4.
+Stand: 13.12.2026 · Anwendung 1.6.5.

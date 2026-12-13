@@ -1,8 +1,10 @@
 {
-  "version": "1.6.4",
+  "version": "1.6.5",
   "terser": "5.51.4",
-  "source_sha256": "7e8d3ab7ecf82e4b97f4c74471cab632f46a5482b573794c1407040f8bf8a73d",
-  "deployment_sha256": "5b6dc9a980ed8db18056ddc51e2e93c61cc738879bcbf85504b1ee5182a32fa0",
-  "source_bytes": 39353,
-  "deployment_bytes": 24572
+  "source_sha256": "8738400c5657c8a8fc897606bbe0317c631a76bfc383c94cef4f370dcb95ccb7",
+  "deployment_sha256": "be3b8efee6483b1474b8aa21a98f0f8b3ec47ef8b812b847ad516dd06c55f1c9",
+  "source_bytes": 34700,
+  "executable_bytes": 19507,
+  "flash_resource_bytes": 6300,
+  "deployment_bytes": 25837
 }
