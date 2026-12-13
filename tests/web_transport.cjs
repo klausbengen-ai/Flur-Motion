@@ -7,7 +7,7 @@ assert.equal(s.ev('typeof PAUSEN_START'),'undefined');assert.equal(s.ev('typeof 
 const first=s.control(null,{method:'GET'});assert.equal(first.code,200);assert(Buffer.byteLength(first.body)<=900);
 const n=Number(first.body.match(/for\(let i=0;i<(\d+);/)[1]);let assembled='';
 for(let i=0;i<n;i++){const r=s.control(null,{method:'GET',query:'seite='+i});assert.equal(r.code,200);assert(r.sent);assert(Buffer.byteLength(r.body)<=900);assert.equal(r.headers.find(h=>h[0]==='Cache-Control')[1],'no-store');assembled+=r.body;}
-assert(assembled.includes('1.6.5'));assert(assembled.includes('<h1>Flurwache</h1>'));assert.equal(s.ev('pauseSeiteLiest'),false);
+assert(assembled.includes('1.6.6'));assert(assembled.includes('<h1>Flurwache</h1>'));assert.equal(s.ev('pauseSeiteLiest'),false);
 assert.equal(s.localCalls.filter(c=>c.method==='Script.GetCode').length,n+1);
 for(const q of ['seite=-1','seite='+n,'seite=0&minutes=60','seite=bad'])assert.equal(s.control(null,{method:'GET',query:q}).code,404);
 const status=s.control(null,{method:'GET',query:'status=1'});assert.equal(status.code,200);assert(JSON.parse(status.body).loaded);assert(Buffer.byteLength(status.body)<=900);

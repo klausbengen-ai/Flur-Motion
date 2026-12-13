@@ -3,6 +3,51 @@
 Vorbereitet fuer Shelly Plus Plug S SNPL-00112EU, Firmware 1.7.6, und
 Shelly BLU Motion SBMO-003Z, MAC <SENSOR-MAC>.
 
+## Automatischer Countdown nach einer Pause – Version 1.6.6
+
+Nach dem automatischen oder manuellen Ende einer Schlaf-/Abwesenheitspause beginnt
+innerhalb der Aktivzeit sofort die **volle eingestellte Wartezeit**. Es ist keine
+neue Bewegung und keine neue Meldung „Keine Bewegung“ nötig. Ein alter Sensorstatus
+„Bewegung“ oder ein noch unbekannter Zustand blockiert diesen Countdown nicht.
+
+**Beispiel mit zehn Minuten:** Pause endet um 15:00 Uhr → Alarm ungefähr 15:10 Uhr.
+Neue Bewegung um 15:04 Uhr → neuer voller Countdown bis ungefähr 15:14 Uhr.
+Eine spätere Meldung „Keine Bewegung“ verschiebt diesen Termin nicht. Der Prüftakt
+von fünf Sekunden und Antwortzeiten können die angezeigten Zeiten leicht verschieben.
+
+Diese Regel bleibt nach einem Pausenende für den laufenden Skriptbetrieb aktiv.
+Neue Bewegungsmeldungen setzen die Wartezeit erneut zurück. Wenn eine BTHome-Paket-ID
+vorliegt, werden unmittelbar wiederholt empfangene Bewegungspakete mit gleicher ID
+und gleichem Zustand ignoriert. Ohne Paket-ID gilt jede gültige Bewegungsmeldung
+als neu. Der tatsächliche Sensorstatus wird dafür nicht künstlich auf Ruhe gesetzt.
+
+Aktivzeiten gelten weiter: Nachts keine neue Alarmkette; morgens volle Wartezeit neu.
+Auch nach wiederhergestellter Gerätezeit beginnt die Frist frisch. Laufende Alarme
+werden weitergeführt und müssen in Pushover quittiert werden. Nach deiner eigenen
+Quittierung beginnt im Modus nach einer Pause ebenfalls die volle Wartezeit neu.
+Die Quittierung deines Kumpels beendet die Kette; erst neue Bewegung gibt die nächste
+Kette frei. Eine nachträgliche Ruhemeldung allein löst diese Sperre nicht.
+
+Beim normalen Kaltstart ohne wiederhergestellte, bereits abgelaufene Pause wartet
+das Skript weiterhin auf einen auswertbaren Sensorzustand. Ein Neustart verliert
+laufende RAM-Timer und Alarmkennungen; die gespeicherte Pausen-Endzeit bleibt erhalten.
+Verschlüsselte oder ungültige Telegramme sind weiterhin ein Sensorfehler.
+
+**Update:** Neue HTML öffnen, bisherige JSON laden, Zeiten prüfen und den vollständigen
+Code für das vorhandene Flur-Skript neu erzeugen. Die JSON und der Bedienlink bleiben
+kompatibel. Den fertigen Gerätecode wegen berechneter Bytepositionen nicht manuell
+ändern. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.6` zeigen.
+
+Geprüft mit 80 lokalen Backend-Szenarien, darunter alte/fehlende Sensorzustände,
+Pausenende, Paketwiederholungen, Quittierungen und fehlschlagende Pausenspeicherung.
+Die Gerätefassung umfasst 26.315 Bytes, davon 19.985 ausführbare Quelltextbytes und
+6.300 Bytes Flash-Daten. Das sind Dateigrößen, keine Messung des RAM-Verbrauchs.
+Start, Speicherreserve und Alarmkette nach dem Update auf dem echten Shelly prüfen.
+
+Quellen: [Projektquelltext](https://github.com/klausbengen-ai/Flur-Motion/blob/main/src/Flurwache.js),
+[Countdown-Tests](https://github.com/klausbengen-ai/Flur-Motion/blob/main/tests/resume.cjs) und
+[BTHome-Paket-ID](https://bthome.io/format/#packet-id).
+
 ## Einrichtung
 
 1. Die aktuelle HTML-Einrichtung auf dem Rechner öffnen.
@@ -41,7 +86,8 @@ let AKTIV_BIS = "22:00";
   Beispiel: Ist der zuletzt bekannte Sensorstatus „Keine Bewegung“, läuft ab 08:00
   der 15-Minuten-Timer; der erste neue Alarm ist frühestens ungefähr 08:15 möglich.
   Nachtstunden werden nicht angerechnet. Ohne auswertbaren Sensorzustand wartet
-  die Überwachung weiterhin auf eine Sensormeldung.
+  die Überwachung beim Kaltstart auf eine Sensormeldung. Nach einer beendeten
+  Schlaf-/Abwesenheitspause gilt stattdessen der automatische Countdown aus 1.6.6.
 - Bewegung wird auch in der Pause ausgewertet. Sie quittiert keine laufenden Alarme.
 - Auch ein Zeitfenster über Mitternacht ist möglich, beispielsweise 22:00 bis 08:00.
   Gleiche Beginn-/Endzeiten werden abgelehnt. Für 24 Stunden den Schalter in der
@@ -76,7 +122,7 @@ deinem Tippen und dem Start des neuen Timers liegen. Beispiel: Bestätigung im
 Shelly um 12:00 Uhr, 120 Minuten Wartezeit → nächster Alarm ungefähr um 14:00 Uhr.
 Im Protokoll erscheint `[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit: 120 Minuten.`
 
-Bewegung setzt den Countdown weiterhin zurück. Steht der Sensor bei deiner
+Außerhalb des neuen Modus nach einer Pause gilt weiterhin: Bewegung setzt den Countdown zurück. Steht der Sensor bei deiner
 Quittierung auf Bewegung oder ist sein Zustand unbekannt, wartet das Skript
 zuerst auf eine auswertbare Meldung **Keine Bewegung**. Wiederholte Meldungen
 **Keine Bewegung** verschieben einen bereits laufenden Timer nicht.

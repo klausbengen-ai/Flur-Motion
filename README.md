@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.5 als ZIP](dist/Flurwache_Installationspaket_v1.6.5.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.6 als ZIP](dist/Flurwache_Installationspaket_v1.6.6.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -22,6 +22,51 @@ automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
 Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
+## Automatischer Countdown nach einer Pause – Version 1.6.6
+
+Nach dem automatischen oder manuellen Ende einer Schlaf-/Abwesenheitspause beginnt
+innerhalb der Aktivzeit sofort die **volle eingestellte Wartezeit**. Es ist keine
+neue Bewegung und keine neue Meldung „Keine Bewegung“ nötig. Ein alter Sensorstatus
+„Bewegung“ oder ein noch unbekannter Zustand blockiert diesen Countdown nicht.
+
+**Beispiel mit zehn Minuten:** Pause endet um 15:00 Uhr → Alarm ungefähr 15:10 Uhr.
+Neue Bewegung um 15:04 Uhr → neuer voller Countdown bis ungefähr 15:14 Uhr.
+Eine spätere Meldung „Keine Bewegung“ verschiebt diesen Termin nicht. Der Prüftakt
+von fünf Sekunden und Antwortzeiten können die angezeigten Zeiten leicht verschieben.
+
+Diese Regel bleibt nach einem Pausenende für den laufenden Skriptbetrieb aktiv.
+Neue Bewegungsmeldungen setzen die Wartezeit erneut zurück. Wenn eine BTHome-Paket-ID
+vorliegt, werden unmittelbar wiederholt empfangene Bewegungspakete mit gleicher ID
+und gleichem Zustand ignoriert. Ohne Paket-ID gilt jede gültige Bewegungsmeldung
+als neu. Der tatsächliche Sensorstatus wird dafür nicht künstlich auf Ruhe gesetzt.
+
+Aktivzeiten gelten weiter: Nachts keine neue Alarmkette; morgens volle Wartezeit neu.
+Auch nach wiederhergestellter Gerätezeit beginnt die Frist frisch. Laufende Alarme
+werden weitergeführt und müssen in Pushover quittiert werden. Nach deiner eigenen
+Quittierung beginnt im Modus nach einer Pause ebenfalls die volle Wartezeit neu.
+Die Quittierung deines Kumpels beendet die Kette; erst neue Bewegung gibt die nächste
+Kette frei. Eine nachträgliche Ruhemeldung allein löst diese Sperre nicht.
+
+Beim normalen Kaltstart ohne wiederhergestellte, bereits abgelaufene Pause wartet
+das Skript weiterhin auf einen auswertbaren Sensorzustand. Ein Neustart verliert
+laufende RAM-Timer und Alarmkennungen; die gespeicherte Pausen-Endzeit bleibt erhalten.
+Verschlüsselte oder ungültige Telegramme sind weiterhin ein Sensorfehler.
+
+**Update:** Neue HTML öffnen, bisherige JSON laden, Zeiten prüfen und den vollständigen
+Code für das vorhandene Flur-Skript neu erzeugen. Die JSON und der Bedienlink bleiben
+kompatibel. Den fertigen Gerätecode wegen berechneter Bytepositionen nicht manuell
+ändern. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.6` zeigen.
+
+Geprüft mit 80 lokalen Backend-Szenarien, darunter alte/fehlende Sensorzustände,
+Pausenende, Paketwiederholungen, Quittierungen und fehlschlagende Pausenspeicherung.
+Die Gerätefassung umfasst 26.315 Bytes, davon 19.985 ausführbare Quelltextbytes und
+6.300 Bytes Flash-Daten. Das sind Dateigrößen, keine Messung des RAM-Verbrauchs.
+Start, Speicherreserve und Alarmkette nach dem Update auf dem echten Shelly prüfen.
+
+Quellen: [Projektquelltext](src/Flurwache.js),
+[Countdown-Tests](tests/resume.cjs) und
+[BTHome-Paket-ID](https://bthome.io/format/#packet-id).
 
 ## Speicherentlastung durch Flash-Bedienseite 1.6.5
 
@@ -54,7 +99,7 @@ Die Gerätefassung hat 24.572 Quelltextbytes; die echte Speicherreserve nach dem
 Update bleibt auf dem Shelly zu prüfen. Den Code mit der neuen HTML neu erzeugen,
 Skript #1 aktualisieren und den bisherigen Bedienlink erneut öffnen.
 
-![Beispielansicht der Smartphone-Bedienseite](docs/Flurwache_Handy_v1.6.5.png)
+![Beispielansicht der Smartphone-Bedienseite](docs/Flurwache_Handy_v1.6.6.png)
 
 Beispielansicht mit simuliertem Status; kein Live-Gerätebild.
 
@@ -129,13 +174,14 @@ anderes Skript automatisch ersetzt. Siehe [Fehlerbehebung](docs/Einrichtung.md#w
 | Quittierungsabfrage | 30 Sekunden, zuzüglich Prüftakt/Antwortzeit |
 | Regelmäßige Statusausgabe | 60 Sekunden |
 
-Der Countdown beginnt mit der auswertbaren Sensormeldung **Keine Bewegung**,
+Beim normalen Kaltstart beginnt der Countdown mit der auswertbaren Sensormeldung **Keine Bewegung**,
 nach dem Sensor-Nachlauf. Bei der Quittierung des ersten Empfängers endet die
 Kette. Seit Version 1.3 beginnt dann bei bekanntem Ruhezustand die volle Wartezeit
 neu, auch ohne neue Bewegung. Bei 120 Minuten folgt nach weiteren 120 Minuten
 der nächste eigene Alarm. Maßgeblich ist der erfolgreiche Abruf der Quittierung
 durch den Shelly; Aktivzeit und Nachtpause gelten weiterhin. Ohne bestätigte Quittierung wird der zweite Empfänger benachrichtigt.
-Dessen Quittierung bedeutet die Übernahme der Kontaktaufnahme. Eine dritte
+Nach einer beendeten Schlafpause gilt der oben beschriebene automatische Countdown.
+Die Quittierung des zweiten Empfängers bedeutet die Übernahme der Kontaktaufnahme. Eine dritte
 Alarmstufe ist nicht eingerichtet.
 
 Außerhalb der Aktivzeit beginnen keine neuen Alarmketten. Eine bereits laufende

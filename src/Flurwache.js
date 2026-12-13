@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.6.5 / 13.12.2026
+// Version 1.6.6 / 13.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -30,6 +30,10 @@ let RETRY_SEKUNDEN = 60;
 let POLL_SEKUNDEN = 30;
 let bewegung = -1; // -1: noch kein auswertbarer Zustand
 let ruheSeit = null;
+// After a confirmed pause ends, count time without requiring an idle telegram.
+let nachPauseZaehlen = false;
+let letztesPaket = -1;
+let letzteBewegung = null;
 let fertig = false;
 let sendet = false;
 let versuche = 0;
@@ -71,11 +75,12 @@ function pauseLaeuft() {
   return !pauseGeladen || pauseAenderung || pauseBisUnix > 0;
 }
 
-function pauseTimerNeu(grund) {
+function pauseTimerNeu(grund, sofort) {
+  if (sofort) nachPauseZaehlen = true;
   ruheSeit = null;
   fertig = false;
-  if (!pauseLaeuft() && zeitStatus === 1 && bewegung === 0) ruheSeit = jetzt();
-  print("[PAUSE]", grund, "Volle Wartezeit:", INAKTIV_MINUTEN, "Minuten, sobald Aktivzeit und Ruhezustand vorliegen.");
+  if (!pauseLaeuft() && zeitStatus === 1 && (bewegung === 0 || nachPauseZaehlen)) ruheSeit = jetzt();
+  print("[PAUSE]", grund, "Volle Wartezeit:", INAKTIV_MINUTEN, "Minuten innerhalb der Aktivzeit.");
 }
 
 function pauseLaden() {
@@ -117,7 +122,7 @@ function pausePruefen() {
   pauseBisUnix = 0;
   pauseBisLaufzeit = null;
   // Der abgelaufene Unix-Zeitpunkt darf im KVS bleiben: er wird nicht wieder aktiv.
-  pauseTimerNeu("Pause automatisch beendet.");
+  pauseTimerNeu("Pause automatisch beendet.", true);
   return false;
 }
 
@@ -130,7 +135,7 @@ function pauseAlarmAktiv() {
 function pauseStatus() {
   let sys = Shelly.getComponentStatus("sys");
   let rest = pauseBisLaufzeit === null ? null : Math.max(0, pauseBisLaufzeit - jetzt());
-  return {ok: true, version: "1.6.5", loaded: pauseGeladen, busy: pauseAenderung || sendet,
+  return {ok: true, version: "1.6.6", loaded: pauseGeladen, busy: pauseAenderung || sendet,
     paused: pauseBisUnix > 0, until_unix: pauseBisUnix, remaining_seconds: rest,
     clock_valid: typeof sys.unixtime === "number" && sys.unixtime > 0 && uhrzeitMinuten(sys.time) >= 0,
     device_time: sys.time, active_window: zeitStatus === 1,
@@ -249,6 +254,7 @@ function pauseBedienen(request, response) {
   let altRuhe = ruheSeit;
   let altFertig = fertig;
   let altBewegung = bewegung;
+  let altBewegungszeit = letzteBewegung;
   pauseAenderung = true;
   pauseBisUnix = sekunden > 0 ? sys.unixtime + sekunden : 0;
   pauseBisLaufzeit = sekunden > 0 ? jetzt() + sekunden : null;
@@ -259,15 +265,17 @@ function pauseBedienen(request, response) {
     if (errorCode !== 0) {
       pauseBisUnix = altUnix;
       pauseBisLaufzeit = altLaufzeit;
-      ruheSeit = bewegung === altBewegung ? altRuhe : null;
-      fertig = altFertig;
-      if (bewegung !== altBewegung && bewegung === 0 && !pauseLaeuft() && zeitStatus === 1) ruheSeit = jetzt();
+      let neuBewegt = nachPauseZaehlen && letzteBewegung !== altBewegungszeit;
+      ruheSeit = nachPauseZaehlen ? (neuBewegt ? letzteBewegung : altRuhe) : (bewegung === altBewegung ? altRuhe : null);
+      fertig = neuBewegt ? false : altFertig;
+      if (nachPauseZaehlen && (pauseLaeuft() || zeitStatus !== 1)) ruheSeit = null;
+      if (!nachPauseZaehlen && bewegung !== altBewegung && bewegung === 0 && !pauseLaeuft() && zeitStatus === 1) ruheSeit = jetzt();
       pauseAntwort(response, 503, {ok: false, error: "Pause nicht gespeichert. Vorheriger Zustand gilt; Status pruefen."});
       print("[PAUSE] Speichern fehlgeschlagen. Vorheriger Zustand wiederhergestellt.");
       return;
     }
     if (sekunden > 0) print("[PAUSE] Gespeichert. Restzeit:", Math.ceil(sekunden / 60), "Minuten. Kein neuer Alarm waehrend der Pause.");
-    else pauseTimerNeu("Pause manuell beendet.");
+    else pauseTimerNeu("Pause manuell beendet.", altUnix > 0);
     pauseAntwort(response, 200, pauseStatus());
   });
 }
@@ -319,9 +327,9 @@ function zeitfensterPruefen() {
   fertig = false;
   if (neu === 1) {
     print("[ZEITFENSTER] Ueberwachung aktiv.");
-    if (bewegung === 0 && !pauseLaeuft()) {
+    if ((bewegung === 0 || nachPauseZaehlen) && !pauseLaeuft()) {
       ruheSeit = jetzt();
-      print("[ZEITFENSTER] Sensorstatus keine Bewegung: volle Wartezeit beginnt jetzt neu.");
+      print("[ZEITFENSTER] Volle Wartezeit beginnt jetzt neu.");
     }
   } else if (neu === 0) {
     print("[ZEITFENSTER] Ruhepause. Keine neuen Alarme bis zur naechsten Aktivzeit.");
@@ -405,7 +413,7 @@ function nachEigenerQuittierung() {
   zeitfensterPruefen();
   fertig = false;
   ruheSeit = null;
-  if (zeitStatus === 1 && bewegung === 0 && !pauseLaeuft()) {
+  if (zeitStatus === 1 && (bewegung === 0 || nachPauseZaehlen) && !pauseLaeuft()) {
     ruheSeit = jetzt();
     print("[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
   } else if (zeitStatus !== 1) {
@@ -579,19 +587,32 @@ function empfangen(event, result) {
   if (event !== BLE.Scanner.SCAN_RESULT || !result || !result.addr) return;
   if (result.addr.toLowerCase() !== SENSOR_MAC) return;
   if (!result.service_data) return;
-  let wert = bewegungswert(result.service_data["fcd2"]);
+  let daten = result.service_data["fcd2"];
+  let wert = bewegungswert(daten);
   if (wert === null) return;
   verschluesseltGemeldet = false;
   zeitfensterPruefen();
 
+  // Packet ID 0x00 is the first BTHome object when present (sorted IDs).
+  let paket = daten.length >= 3 && daten.at(1) === 0 ? daten.at(2) : -1;
+  let neu = paket < 0 || paket !== letztesPaket || bewegung !== wert;
+  letztesPaket = paket;
   if (wert === 1) {
-    if (bewegung !== 1) {
+    if (nachPauseZaehlen && !neu) return;
+    if (neu) letzteBewegung = jetzt();
+    if (bewegung !== 1 || nachPauseZaehlen) {
       neuerZyklus();
       print("Bewegung im Flur. Wartezeit zurueckgesetzt. RSSI:", result.rssi);
     }
     bewegung = 1;
-    ruheSeit = null;
+    ruheSeit = nachPauseZaehlen && zeitStatus === 1 && !pauseLaeuft() ? jetzt() : null;
   } else {
+    if (nachPauseZaehlen) {
+      if (bewegung !== 0) print("Keine Bewegung. Laufender Timer bleibt.");
+      if (ruheSeit === null && !fertig && zeitStatus === 1 && !pauseLaeuft()) ruheSeit = jetzt();
+      bewegung = 0;
+      return;
+    }
     if (bewegung !== 0) {
       neuerZyklus();
       if (zeitStatus === 1 && !pauseLaeuft()) {
@@ -603,7 +624,6 @@ function empfangen(event, result) {
       }
     }
     bewegung = 0;
-    // Weitere Ruhe-Telegramme duerfen den Countdown NICHT neu starten.
   }
 }
 
@@ -743,7 +763,7 @@ function pruefen() {
   }
   // Keine neue Kette parallel zur noch quittierbaren eigenen Vorstufe.
   if (eigeneReceipt !== "") return;
-  if (pausiert || zeitStatus !== 1 || bewegung !== 0 || ruheSeit === null || fertig) return;
+  if (pausiert || zeitStatus !== 1 || (bewegung !== 0 && !nachPauseZaehlen) || ruheSeit === null || fertig) return;
   if (zeit - ruheSeit < INAKTIV_MINUTEN * 60) return;
   fertig = true;
   stufeStarten(1, "");
@@ -751,7 +771,7 @@ function pruefen() {
 }
 
 function starten() {
-  print("[VERSION] Flurwache 1.6.5; Bedienseite wird aus Flash gelesen.");
+  print("[VERSION] Flurwache 1.6.6; Bedienseite wird aus Flash gelesen.");
   if (typeof SIRENE_NUTZEN !== "boolean") {
     print("STOPP: SIRENE_NUTZEN muss true oder false sein.");
     return;
@@ -856,15 +876,19 @@ function statusAusgeben() {
   } else if (zeitStatus === 0) {
     zustand = "RUHEPAUSE";
     text = "Ruhepause. Aktiv von " + AKTIV_VON + " bis " + AKTIV_BIS + ". Kein Countdown fuer neue Alarme.";
+  } else if (fertig) {
+    zustand = "BEARBEITET";
+    text = "Ruhephase bereits bearbeitet. Kein weiterer Alarm bis zur naechsten Bewegung.";
+  } else if (nachPauseZaehlen && ruheSeit !== null) {
+    zustand = "COUNTDOWN";
+    text = "Timer nach Pause laeuft ohne neue Ruhemeldung. Verbleibend: " + restzeitText(INAKTIV_MINUTEN * 60 - (zeit - ruheSeit));
   } else if (bewegung === -1) {
     zustand = "SENSOR";
     text = "Warte auf auswertbare Sensormeldung. Noch kein Inaktivitaets-Timer gestartet.";
   } else if (bewegung === 1) {
     zustand = "BEWEGUNG";
     text = "Letzter Sensorstatus: Bewegung erkannt. Countdown beginnt nach Meldung 'keine Bewegung'.";
-  } else if (fertig) {
-    zustand = "BEARBEITET";
-    text = "Ruhephase bereits bearbeitet. Kein weiterer Alarm bis zur naechsten Bewegung.";
+
   } else if (ruheSeit !== null) {
     zustand = "COUNTDOWN";
     text = "Timer bis zur ersten Push-Nachricht laeuft. Verbleibend: " +
