@@ -11,7 +11,7 @@ for(let i=0;i<n;i++){
  assert.equal(r.code,200);assert(r.sent);assert(Buffer.byteLength(r.body,'utf8')<=900);
  assert.equal(r.headers.find(h=>h[0]==='Cache-Control')[1],'no-store');assembled+=r.body;
 }
-assert.equal(assembled,full);assert(assembled.includes('Flurwache 1.6.3'));
+assert.equal(assembled,full);assert(assembled.includes('1.6.4'));
 for(const q of ['seite=-1','seite='+n,'seite=0&minutes=60','seite=bad'])assert.equal(s.control(null,{method:'GET',query:q}).code,404);
 const status=s.control(null,{method:'GET',query:'status=1'});assert.equal(status.code,200);assert(JSON.parse(status.body).loaded);assert(Buffer.byteLength(status.body)<=900);
 assert.equal(s.localCalls.filter(c=>c.method==='KVS.Set').length,0);assert.equal(s.calls.length,0);assert.equal(s.relay,false);

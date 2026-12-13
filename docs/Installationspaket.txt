@@ -1,5 +1,12 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.3
+FLURWACHE - INSTALLATIONSPAKET v1.6.4
 Stand: 12.12.2026
+
+NEUES HANDY-LAYOUT 1.6.4
+
+Klare Karten, gleiche Kanten und Abstände, gleich hohe Felder und Tasten.
+Neue HTML öffnen, alte JSON laden und das vorhandene Skript #1 aktualisieren.
+Danach den bisherigen Handy-Link neu öffnen. Alarmfunktionen bleiben gleich.
+Nach dem Start einmal Status/Speicherwerte prüfen.
 
 KOMPAKTE GERÄTEFASSUNG 1.6.3
 

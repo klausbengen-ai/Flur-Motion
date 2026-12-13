@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.3 als ZIP](dist/Flurwache_Installationspaket_v1.6.3.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.4 als ZIP](dist/Flurwache_Installationspaket_v1.6.4.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -22,6 +22,20 @@ automatisch. Die separate Skriptvorlage behält ihre allgemeinen Testvorgaben.
 Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
+
+## Ruhigere Smartphone-Oberfläche 1.6.4
+
+Zwei übersichtliche Karten, einheitliche Textkanten und gleichmäßige Spalten für
+Eingaben und Schaltflächen. Alle Bedienelemente sind 48 Pixel hoch. Keine externen
+Schriften, Bilder oder Browserbibliotheken. Die Alarmfunktionen und alte JSONs
+bleiben kompatibel. Die Seite wird weiterhin in kleinen Teilen ausgeliefert.
+Die Gerätefassung hat 24.572 Quelltextbytes; die echte Speicherreserve nach dem
+Update bleibt auf dem Shelly zu prüfen. Den Code mit der neuen HTML neu erzeugen,
+Skript #1 aktualisieren und den bisherigen Bedienlink erneut öffnen.
+
+![Beispielansicht der Smartphone-Bedienseite](docs/Flurwache_Handy_v1.6.4.png)
+
+Beispielansicht mit simuliertem Status; kein Live-Gerätebild.
 
 ## Speichermangel beim Start: kompakte Fassung 1.6.3
 
@@ -222,4 +236,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand: 12.12.2026 · Anwendung 1.6.3.
+Stand: 13.12.2026 · Anwendung 1.6.4.

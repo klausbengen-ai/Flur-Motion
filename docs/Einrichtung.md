@@ -1,6 +1,6 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 12.12.2026 · Version 1.6.3
+Stand: 13.12.2026 · Version 1.6.4
 
 ## Öffnen
 
@@ -107,6 +107,27 @@ bleibt eine abgeschlossene zweite Alarmstufe weiterhin für diese Ruhephase erle
 übernehmen und die gewünschte Wartezeit, beispielsweise **120 Minuten**, prüfen.
 Das Skript neu erstellen, das vorhandene Flur-Skript gezielt auswählen und aktualisieren.
 Nur die HTML-Datei herunterzuladen verändert das laufende Shelly-Skript nicht.
+
+## Harmonische Smartphone-Oberfläche – Version 1.6.4
+
+Die mobile Bedienseite besitzt jetzt zwei klar gegliederte Karten für Status und
+Pausensteuerung. Überschriften, Texte und Felder haben feste gemeinsame Kanten.
+Die Schnellwahl sowie Eingabe-/Schaltflächen stehen in gleichmäßigen Spalten;
+alle Bedienelemente sind 48 Pixel hoch. Hintergrund, Schriftgrößen und Abstände
+sind vereinheitlicht. Die Uhrzeiteingabe erhält dieselbe Breite wie die
+Minuteneingabe. Rückmeldungen sind kürzer und getrennt von den Bedienelementen.
+
+Die Alarmkette und das Format der Einstellungs-JSON bleiben gleich. Die Seite
+benötigt keine externen Schriftarten, Bilder oder Browserbibliotheken. Sie wird
+weiterhin in Antworten von höchstens 900 UTF-8-Bytes ausgeliefert. Die kompakte
+Gerätefassung bleibt unter dem Projektbudget von 25.000 Quelltextbytes. Sie ist
+gegenüber 1.6.3 um 621 Bytes größer; die reale Speicherreserve muss nach dem
+Update auf dem Shelly geprüft werden. Die Dateigröße ist keine Heap-Messung.
+
+Zum Aktualisieren die neue HTML-Einrichtung öffnen, bisherige JSON laden, Code
+neu erzeugen und das vorhandene Skript #1 ersetzen und starten. Anschließend den
+bisherigen Smartphone-Link `/script/1/flurwache` neu laden. Nur das Ersetzen der
+HTML-Datei auf dem Rechner ändert die Seite auf dem Shelly nicht.
 
 ## Speichermangel beim Start – kompakte Gerätefassung 1.6.3
 

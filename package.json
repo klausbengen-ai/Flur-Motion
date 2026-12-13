@@ -1,1 +1,11 @@
-{"name":"flurwache-build","private":true,"version":"1.6.3","scripts":{"build:runtime":"node tools/build_runtime.cjs"},"devDependencies":{"terser":"5.51.4"}}
+{
+  "name": "flurwache-build",
+  "private": true,
+  "version": "1.6.4",
+  "scripts": {
+    "build:runtime": "node tools/build_runtime.cjs"
+  },
+  "devDependencies": {
+    "terser": "5.51.4"
+  }
+}
