@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.6.6 / 13.12.2026
+// Version 1.6.7 / 17.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -68,7 +68,7 @@ let pauseBisLaufzeit = null;
 let pausePfad = "";
 let PAUSE_SPEICHER = "flurwache_pause_v1";
 let PAUSEN_OFFSET = 0;
-let PAUSEN_TEIL_ANZAHL = 6;
+let PAUSEN_TEIL_ANZAHL = 16;
 let pauseSeiteLiest = false;
 
 function pauseLaeuft() {
@@ -90,20 +90,20 @@ function pauseLaden() {
     pauseLiest = false;
     if (errorCode !== 0 && errorCode !== -105) {
       pauseLadenAb = jetzt() + 30;
-      print("[PAUSE] Gespeicherter Zustand nicht lesbar. Neue Alarme pausiert; erneute Pruefung in 30 Sekunden.");
+      print("[PAUSE] Lesefehler. Pausiert, neuer Versuch in 30 s.");
       return;
     }
     let wert = result && result.value;
     if (errorCode === 0 && (!wert || typeof wert.until !== "number" ||
         wert.until - wert.until !== 0 || wert.until < 0)) {
       pauseLadenAb = jetzt() + 30;
-      print("[PAUSE] Gespeicherter Wert ungueltig. Neue Alarme pausiert; KVS-Zustand pruefen.");
+      print("[PAUSE] Pausiert. KVS-Wert pruefen.");
       return;
     }
     pauseGeladen = true;
     pauseBisUnix = errorCode === 0 ? wert.until : 0;
     pauseBisLaufzeit = null;
-    if (pauseBisUnix > 0) print("[PAUSE] Gespeicherte Pause wiederhergestellt. Warte ggf. auf die Geraetezeit.");
+    if (pauseBisUnix > 0) print("[PAUSE] Pause aus Speicher geladen.");
     let wartend = pausePruefen();
     if (!wartend && ruheSeit === null && zeitStatus === 1 && bewegung === 0) pauseTimerNeu("Pausenstatus geladen.");
   });
@@ -135,11 +135,27 @@ function pauseAlarmAktiv() {
 function pauseStatus() {
   let sys = Shelly.getComponentStatus("sys");
   let rest = pauseBisLaufzeit === null ? null : Math.max(0, pauseBisLaufzeit - jetzt());
-  return {ok: true, version: "1.6.6", loaded: pauseGeladen, busy: pauseAenderung || sendet,
+  // Observe only. The alarm loop owns all deadlines and state transitions.
+  let aktiv = pauseAlarmAktiv();
+  let uhr = typeof sys.unixtime === "number" && sys.unixtime > 0 && uhrzeitMinuten(sys.time) >= 0;
+  let sek = null;
+  let nacht = false;
+  if ((!ZEITFENSTER_NUTZEN || uhr) && !aktiv && !pauseLaeuft() && zeitStatus === 1 && !fertig && ruheSeit !== null &&
+      (bewegung === 0 || nachPauseZaehlen)) {
+    sek = Math.max(0, ruheSeit + INAKTIV_MINUTEN * 60 - sys.uptime);
+    if (ZEITFENSTER_NUTZEN) {
+      let bis = ((uhrzeitMinuten(AKTIV_BIS) - uhrzeitMinuten(sys.time) + 1440) % 1440) * 60 - sys.unixtime % 60;
+      nacht = sek >= bis;
+      if (nacht) sek = null;
+    }
+  }
+  return {ok: true, version: "1.6.7", loaded: pauseGeladen, busy: pauseAenderung || sendet,
     paused: pauseBisUnix > 0, until_unix: pauseBisUnix, remaining_seconds: rest,
-    clock_valid: typeof sys.unixtime === "number" && sys.unixtime > 0 && uhrzeitMinuten(sys.time) >= 0,
+    clock_valid: uhr,
     device_time: sys.time, active_window: zeitStatus === 1,
-    alarm_active: pauseAlarmAktiv(),
+    alarm_active: aktiv, alarm_seconds: sek, night_first: nacht,
+    motion: bewegung, done: fertig, stage: alarmStufe, encrypted: verschluesseltGemeldet,
+    saving: pauseAenderung,
     idle_minutes: INAKTIV_MINUTEN,
     schedule: ZEITFENSTER_NUTZEN ? AKTIV_VON + "-" + AKTIV_BIS : "rund um die Uhr"};
 }
@@ -151,35 +167,46 @@ function pauseAntwort(response, code, daten) {
   response.send();
 }
 
+function seiteSenden(response, html, body) {
+  response.code = 200;
+  response.headers = [["Content-Type", html ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"],
+    ["Cache-Control", "no-store"], ["X-Frame-Options", "DENY"]];
+  response.body = body;
+  response.send();
+}
+
+// This small page needs only the independent status and pause endpoints.
+function basisSeite(response) {
+  seiteSenden(response, true, '<meta name=viewport content="width=device-width"><style>*{font:18px Arial;padding:5px}</style>Flurwache Basis<p id=s>Unklar</p><input id=m type=number value=60 style="width:5em"> Min <button onclick="f(+m.value||-1)">Pause</button><p><button onclick="f(0)">Pause beenden</button><script>let x=0,t;async function f(n){if(x)return;x=1;clearInterval(t);s.innerText="Unklar";try{let d=await(await fetch(n==null?"?status=1":"?",n==null?{}:{method:"POST",headers:{"X-Flurwache-Control":1},body:JSON.stringify({action:n?"pause":"resume",minutes:n})})).json(),a=d.alarm_seconds;if(a!=null){let g=()=>s.innerText="Alarm in "+Math.max(0,a--)+" s";g();t=setInterval(g,1e3)}else s.innerText=d.error||(!d.loaded||d.busy?"Warten":d.paused?"Pause bis "+new Date(d.until_unix*1000).toLocaleTimeString():d.alarm_active?"Alarm":"Kein Timer")}catch{}x=0}f();setInterval(()=>f(),5e3)</script>');
+}
+
 function pauseSeiteLesen(teil, response) {
-  // One bounded, read-only flash request; never queue page data alongside HTTP.
   if (pauseSeiteLiest || sendet || pauseAenderung) {
-    pauseAntwort(response, 503, {ok: false, error: "Geraet beschaeftigt. Seite erneut laden."});
+    pauseAntwort(response, 503, {ok: false, error: "Bitte neu laden."});
     return;
   }
   pauseSeiteLiest = true;
   Shelly.call("Script.GetCode", {id: Shelly.getCurrentScriptId(),
-    offset: PAUSEN_OFFSET + teil * 900, len: 900}, function(result, errorCode) {
+    offset: PAUSEN_OFFSET + teil * 512, len: 512}, function(result, errorCode) {
     pauseSeiteLiest = false;
-    let nummer = ("000" + teil).slice(-3);
-    let marke = "FWUI165:" + nummer + ":";
-    if (errorCode !== 0 || !result || typeof result.data !== "string" ||
-        result.data.length !== 900 || result.data.slice(0, 12) !== marke ||
-        result.data.slice(-12) !== ":END165:" + nummer + ":") {
-      pauseAntwort(response, 503, {ok: false, error: "Bedienseite nicht lesbar. Code neu erzeugen und vollstaendig uebertragen."});
+    let nummer = (teil < 10 ? "00" : "0") + teil + ":";
+    let block = result && result.data;
+    let len = typeof block === "string" ? block.length : 0;
+    if (errorCode !== 0 || len !== 512 || block.slice(0, 12) !== "FWUI165:" + nummer ||
+        block.slice(500, 512) !== ":END165:" + nummer) {
+      print("[WEB] Teil/RPC/Bytes", teil, errorCode, len);
+      if (teil === 0) basisSeite(response);
+      else pauseAntwort(response, 503, {ok: false, error: "Lesefehler"});
       return;
     }
-    response.code = 200;
-    response.headers = [["Content-Type", teil === 0 ? "text/html; charset=utf-8" : "text/plain; charset=utf-8"],
-      ["Cache-Control", "no-store"], ["X-Frame-Options", "DENY"]];
-    response.body = result.data.slice(12, 888);
-    response.send();
+    seiteSenden(response, teil === 0, block.slice(12, 500));
   });
 }
 
 function pauseBedienen(request, response) {
   if (request.method === "GET") {
-    if (request.query === "status=1") {
+    if (request.query === "einfach=1") basisSeite(response);
+    else if (request.query === "status=1") {
       pauseAntwort(response, 200, pauseStatus());
     } else {
       let teil = 0;
@@ -205,7 +232,7 @@ function pauseBedienen(request, response) {
     if (headers[i][0].toLowerCase() === "x-flurwache-control" && headers[i][1] === "1") erlaubt = true;
   }
   if (!erlaubt) {
-    pauseAntwort(response, 403, {ok: false, error: "Bitte die Flurwache-Bedienseite verwenden."});
+    pauseAntwort(response, 403, {ok: false, error: "Bedienseite verwenden."});
     return;
   }
   let daten;
@@ -218,18 +245,18 @@ function pauseBedienen(request, response) {
     return;
   }
   if (!pauseGeladen || pauseAenderung) {
-    pauseAntwort(response, 503, {ok: false, error: "Pausenspeicher noch nicht bereit. Status erneut pruefen."});
+    pauseAntwort(response, 503, {ok: false, error: "Speicher belegt. Neu laden."});
     return;
   }
   if (pauseAlarmAktiv() || sendet) {
-    pauseAntwort(response, 409, {ok: false, error: "Alarm oder Schaltvorgang laeuft. Zuerst in Pushover quittieren; Pause ersetzt keine Quittierung."});
+    pauseAntwort(response, 409, {ok: false, error: "Alarm oder Schaltung aktiv. In Pushover quittieren."});
     return;
   }
   let sekunden = 0;
   let sys = Shelly.getComponentStatus("sys");
   if (daten.action === "pause") {
     if (typeof sys.unixtime !== "number" || !(sys.unixtime > 0) || uhrzeitMinuten(sys.time) < 0) {
-      pauseAntwort(response, 409, {ok: false, error: "Geraetezeit nicht synchronisiert. Uhrzeit/SNTP pruefen."});
+      pauseAntwort(response, 409, {ok: false, error: "Geraetezeit pruefen."});
       return;
     }
     if (typeof daten.until === "string") {
@@ -270,11 +297,11 @@ function pauseBedienen(request, response) {
       fertig = neuBewegt ? false : altFertig;
       if (nachPauseZaehlen && (pauseLaeuft() || zeitStatus !== 1)) ruheSeit = null;
       if (!nachPauseZaehlen && bewegung !== altBewegung && bewegung === 0 && !pauseLaeuft() && zeitStatus === 1) ruheSeit = jetzt();
-      pauseAntwort(response, 503, {ok: false, error: "Pause nicht gespeichert. Vorheriger Zustand gilt; Status pruefen."});
-      print("[PAUSE] Speichern fehlgeschlagen. Vorheriger Zustand wiederhergestellt.");
+      pauseAntwort(response, 503, {ok: false, error: "Speicherfehler. Status pruefen."});
+      print("[PAUSE] Speicherfehler. Alter Zustand gilt.");
       return;
     }
-    if (sekunden > 0) print("[PAUSE] Gespeichert. Restzeit:", Math.ceil(sekunden / 60), "Minuten. Kein neuer Alarm waehrend der Pause.");
+    if (sekunden > 0) print("[PAUSE] Gespeichert. Restzeit:", Math.ceil(sekunden / 60), "Minuten.");
     else pauseTimerNeu("Pause manuell beendet.", altUnix > 0);
     pauseAntwort(response, 200, pauseStatus());
   });
@@ -284,7 +311,7 @@ function pauseStarten() {
   try {
     pausePfad = HTTPServer.registerEndpoint("flurwache", pauseBedienen);
     print("[PAUSE] Smartphone-Bedienseite:", pausePfad);
-  } catch (e) { print("[PAUSE] Bedienseite nicht verfuegbar. Firmware/HTTPServer pruefen."); }
+  } catch (e) { print("[PAUSE] HTTPServer pruefen."); }
   pauseLaden();
 }
 
@@ -332,12 +359,12 @@ function zeitfensterPruefen() {
       print("[ZEITFENSTER] Volle Wartezeit beginnt jetzt neu.");
     }
   } else if (neu === 0) {
-    print("[ZEITFENSTER] Ruhepause. Keine neuen Alarme bis zur naechsten Aktivzeit.");
+    print("[ZEITFENSTER] Ruhepause. Keine neuen Alarme.");
   } else {
-    print("[ZEITFENSTER] Geraetezeit unklar. Keine neuen Alarme; Uhrzeit/SNTP pruefen.");
+    print("[ZEITFENSTER] Keine neuen Alarme. Uhr pruefen.");
   }
   if (neu !== 1 && alarmStufe !== 0) {
-    print("[ZEITFENSTER] Bereits laufende Alarmkette wird bis zum Abschluss weitergefuehrt.");
+    print("[ZEITFENSTER] Alarmkette laeuft weiter.");
   }
 }
 
@@ -417,9 +444,9 @@ function nachEigenerQuittierung() {
     ruheSeit = jetzt();
     print("[NEUSTART] Eigene Quittierung bestaetigt. Neue volle Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
   } else if (zeitStatus !== 1) {
-    print("[NEUSTART] Eigene Quittierung bestaetigt. Countdown pausiert bis zur naechsten gueltigen Aktivzeit.");
+    print("[NEUSTART] Quittiert. Warte auf Aktivzeit.");
   } else {
-    print("[NEUSTART] Eigene Quittierung bestaetigt. Warte auf auswertbare Meldung 'keine Bewegung'.");
+    print("[NEUSTART] Quittiert. Warte auf Ruhe.");
   }
 }
 
@@ -465,10 +492,10 @@ function wiederholungAbbrechen() {
     sendet = false;
     if (abbruchReceipt !== kennung) return;
     if (httpAntwort(result, errorCode) !== null) {
-      print("[PUSHOVER] Wiederholungen des anderen Alarms beendet. Dies ist keine Quittierung.");
+      print("[PUSHOVER] Anderer Alarm gestoppt, nicht quittiert.");
       abbruchReceipt = "";
     } else if (abbruchVersuche >= 3) {
-      print("[PUSHOVER] Abbruch der anderen Wiederholungen nicht bestaetigt. Diese koennen bis zum Ablauf weiterlaufen.");
+      print("[PUSHOVER] Weitere Wiederholungen moeglich.");
       abbruchReceipt = "";
     } else abbruchAb = jetzt() + 10;
   });
@@ -507,10 +534,10 @@ function eigeneQuittierungNachholen() {
       quittiertBeenden(true, antwort);
     } else if ((antwort !== null && antwort.expired === 1) || jetzt() >= eigeneGueltigBis + 30) {
       eigeneReceipt = "";
-      print("[QUITTIERUNG] Deine verlaengerte Nachricht ist abgelaufen. Sirene bleibt ohne andere Quittierung an; ggf. manuell ausschalten.");
+      print("[QUITTIERUNG] Nachfrist abgelaufen. Ohne Quittierung Sirene manuell ausschalten.");
     } else {
       eigeneAbfrageAb = jetzt() + POLL_SEKUNDEN;
-      if (antwort === null) print("[QUITTIERUNG] Nachtraegliche eigene Abfrage fehlgeschlagen; Sirene bleibt unveraendert.");
+      if (antwort === null) print("[QUITTIERUNG] Nachabfrage fehlgeschlagen. Sirene unveraendert.");
     }
   });
 }
@@ -540,7 +567,7 @@ function offenBeenden(grund) {
     }
     stufeStarten(2, grund);
   } else {
-    print("Zweite Alarmstufe bleibt ungeklaert. Keine weitere automatische Alarmstufe.");
+    print("Stufe 2 offen. Keine weitere Stufe.");
     if (sireneBeauftragt) print("[SIRENE] Keine Quittierung. Sirene bleibt an; nach Ablauf beider Nachrichten manuell ausschalten.");
     alarmStufe = 0;
     receipt = "";
@@ -620,7 +647,7 @@ function empfangen(event, result) {
         print("Keine Bewegung. Ab jetzt", INAKTIV_MINUTEN, "Minuten Wartezeit.");
       } else {
         ruheSeit = null;
-        print("Keine Bewegung. Countdown pausiert: Schlafpause, ausserhalb der Aktivzeit oder Uhrzeit unklar.");
+        print("Keine Bewegung. Timer pausiert.");
       }
     }
     bewegung = 0;
@@ -683,7 +710,7 @@ function nachrichtSenden() {
       httpCode !== 408 && httpCode !== 429;
     if (dauerhaft || versuche >= MAX_VERSUCHE) {
       versuche = MAX_VERSUCHE;
-      print("Versandversuche beendet, keine Annahme bestaetigt. Warte bis zum Fristende.");
+      print("Versand unklar. Warte bis Fristende.");
     } else {
       naechsterVersuch = jetzt() + RETRY_SEKUNDEN;
       print("Neuer Versandversuch fruehestens in", RETRY_SEKUNDEN, "Sekunden.");
@@ -771,19 +798,19 @@ function pruefen() {
 }
 
 function starten() {
-  print("[VERSION] Flurwache 1.6.6; Bedienseite wird aus Flash gelesen.");
+  print("[VERSION] Flurwache 1.6.7; Bedienseite wird aus Flash gelesen.");
   if (typeof SIRENE_NUTZEN !== "boolean") {
     print("STOPP: SIRENE_NUTZEN muss true oder false sein.");
     return;
   }
-  if (SIRENE_NUTZEN) print("[SIRENE] Aktiv: lokaler Ausgang 0 mit erstem Alarm EIN, bei eigener oder Kumpel-Quittierung AUS. Ohne Quittierung bleibt er an.");
+  if (SIRENE_NUTZEN) print("[SIRENE] Ausgang 0 ab erstem Alarm EIN bis Quittierung.");
   if (typeof ZEITFENSTER_NUTZEN !== "boolean") {
     print("STOPP: ZEITFENSTER_NUTZEN muss true oder false sein.");
     return;
   }
   if (ZEITFENSTER_NUTZEN && (uhrzeitMinuten(AKTIV_VON) < 0 ||
       uhrzeitMinuten(AKTIV_BIS) < 0 || AKTIV_VON === AKTIV_BIS)) {
-    print("STOPP: Verschiedene Aktivzeiten im Format HH:MM eintragen. Fuer 24 Stunden Zeitfenster ausschalten.");
+    print("STOPP: Zwei verschiedene Zeiten HH:MM eintragen.");
     return;
   }
   if (typeof INAKTIV_MINUTEN !== "number" || !(INAKTIV_MINUTEN > 0)) {
@@ -805,7 +832,7 @@ function starten() {
     return;
   }
   if (!gueltigerSchluessel(PUSHOVER_FREUND_KEY) || PUSHOVER_FREUND_KEY === PUSHOVER_USER_KEY) {
-    print("STOPP: Eigenen User Key des Kumpels als zweiten Empfaenger eintragen.");
+    print("STOPP: Freund-Key pruefen.");
     return;
   }
   BLE.Scanner.Subscribe(empfangen);
@@ -814,23 +841,23 @@ function starten() {
     active: false
   });
   if (!scan) {
-    print("STOPP: Bluetooth-Scan konnte nicht gestartet werden. Bluetooth pruefen.");
+    print("STOPP: Bluetooth-Scan fehlgeschlagen.");
     return;
   }
   pauseStarten();
   Timer.set(5000, true, pruefen);
   Timer.set(5000, true, statusAusgeben);
   print("Taegliche Aktivzeit:", ZEITFENSTER_NUTZEN ? AKTIV_VON + " bis " + AKTIV_BIS : "rund um die Uhr");
-  print("Laufende Alarmketten werden auch nach Ende der Aktivzeit weitergefuehrt.");
+  print("Laufende Alarme gelten auch nachts.");
   zeitfensterPruefen();
   print("Flur-Test gestartet. Wartezeit:", INAKTIV_MINUTEN, "Minuten.");
   print("Quittierungsfrist:", QUITTIER_MINUTEN, "Minuten. Abfrage alle", POLL_SEKUNDEN, "Sekunden.");
-  print("Zweite Alarmstufe aktiv. Quittierungsfrist fuer deinen Kumpel:", FREUND_QUITTIER_MINUTEN, "Minuten.");
-  print("Bitte einmal am Sensor vorbeigehen, dann den Flur verlassen.");
-  print("Countdown startet nach der auswertbaren Meldung 'keine Bewegung'.");
+  print("Stufe 2. Frist Kumpel:", FREUND_QUITTIER_MINUTEN, "Minuten.");
+  print("Bitte einmal durch den Flur gehen.");
+  print("Kaltstart wartet auf Ruhemeldung.");
   print("Alarmton:", ALARM_TON === "" ? "Standardton" : ALARM_TON);
   print("Anruf-Link fuer deinen Kumpel:", TELEFON_KLAUS === "" ? "aus" : "aktiv");
-  print("Quittierungszeit wird in der eingestellten Geraetezeitzone protokolliert.");
+  print("Quittierungszeit in Ortszeit.");
 }
 
 // ============== ZUSAETZLICHE STATUSANZEIGE ==============
@@ -853,8 +880,8 @@ function statusAusgeben() {
     if (!angenommen) {
       zustand = "VERSAND" + alarmStufe;
       text = "Alarmstufe " + alarmStufe + ": Empfaenger " + wer +
-        ". Pushover-Annahme noch nicht bestaetigt. Versandversuche: " + versuche +
-        ". Rest bis zur technischen Frist: " + restzeitText(quittFrist - zeit);
+        ". Versand offen. Versuche: " + versuche +
+        ". Rest: " + restzeitText(quittFrist - zeit);
     } else if (receipt === "") {
       zustand = "UNBEKANNT" + alarmStufe;
       text = "Alarmstufe " + alarmStufe + ": Alarmkennung fehlt. Quittierung unbekannt." +
@@ -866,32 +893,32 @@ function statusAusgeben() {
     }
   } else if (pauseLaeuft()) {
     zustand = "SCHLAFPAUSE";
-    text = !pauseGeladen ? "Pausenstatus noch nicht geladen. Neue Alarme pausiert." :
-      pauseAenderung ? "Pausenaenderung wird gespeichert. Noch keine Bestaetigung." :
-      pauseBisLaufzeit === null ? "Gespeicherte Schlafpause. Warte auf gueltige Geraetezeit." :
+    text = !pauseGeladen ? "Pausenstatus offen. Pausiert." :
+      pauseAenderung ? "Speichere Pause..." :
+      pauseBisLaufzeit === null ? "Schlafpause. Warte auf Uhrzeit." :
       "Schlafpause aktiv. Restzeit: " + restzeitText(pauseBisLaufzeit - zeit) + ". Danach volle Wartezeit neu.";
   } else if (zeitStatus === -1) {
     zustand = "UHRZEIT";
-    text = "Uhrzeit nicht synchronisiert. Neue Alarme pausiert; Geraetezeit/SNTP pruefen.";
+    text = "Neue Alarme pausiert. SNTP pruefen.";
   } else if (zeitStatus === 0) {
     zustand = "RUHEPAUSE";
     text = "Ruhepause. Aktiv von " + AKTIV_VON + " bis " + AKTIV_BIS + ". Kein Countdown fuer neue Alarme.";
   } else if (fertig) {
     zustand = "BEARBEITET";
-    text = "Ruhephase bereits bearbeitet. Kein weiterer Alarm bis zur naechsten Bewegung.";
+    text = "Erledigt. Warte auf Bewegung.";
   } else if (nachPauseZaehlen && ruheSeit !== null) {
     zustand = "COUNTDOWN";
     text = "Timer nach Pause laeuft ohne neue Ruhemeldung. Verbleibend: " + restzeitText(INAKTIV_MINUTEN * 60 - (zeit - ruheSeit));
   } else if (bewegung === -1) {
     zustand = "SENSOR";
-    text = "Warte auf auswertbare Sensormeldung. Noch kein Inaktivitaets-Timer gestartet.";
+    text = "Warte auf Sensor. Kein Timer.";
   } else if (bewegung === 1) {
     zustand = "BEWEGUNG";
-    text = "Letzter Sensorstatus: Bewegung erkannt. Countdown beginnt nach Meldung 'keine Bewegung'.";
+    text = "Bewegung. Warte auf Ruhemeldung.";
 
   } else if (ruheSeit !== null) {
     zustand = "COUNTDOWN";
-    text = "Timer bis zur ersten Push-Nachricht laeuft. Verbleibend: " +
+    text = "Erster Alarm in: " +
       restzeitText(INAKTIV_MINUTEN * 60 - (zeit - ruheSeit));
   }
   if (zustand !== letzterLogZustand || zeit >= naechstesStatusLog) {

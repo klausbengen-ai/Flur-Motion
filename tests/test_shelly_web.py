@@ -13,13 +13,13 @@ class MobileTransportTests(unittest.TestCase):
         resource=flash_resource(ROOT);self.assertTrue(resource.isascii());self.assertNotIn('*/',resource)
     def test_multibyte_configuration_rebase(self):
         s=self.source().replace('"APP_TOKEN_EINTRAGEN"','"ä🔔'+('A'*28)+'"')
-        with self.assertRaises(ValueError):embedded_assets(s)
+        self.assertEqual(s,rebase_web_assets(s))
         assert_web_assets(rebase_web_assets(s),ROOT)
     def test_prefix_rebase(self):assert_web_assets(rebase_web_assets('// prefix\n'+self.source()),ROOT)
     def test_no_runtime_ui_allocations(self):
-        prefix=self.source().split(MARKER)[0]
+        prefix=self.source().split(FOOTER)[1]
         self.assertNotRegex(prefix,r'^let PAUSEN_(?:START|TEILE) =')
-        self.assertNotIn('<style>',prefix)
+        self.assertNotIn('id=untilBtn',prefix)
     def test_corrupted_record_rejected(self):
         with self.assertRaises(ValueError):embedded_assets(self.source().replace('FWUI165:001:','FWUI165:999:'))
     def test_wrong_count_rejected(self):

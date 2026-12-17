@@ -1,0 +1,38 @@
+const assert = require('node:assert/strict');
+const {boot} = require('./schedule.cjs');
+const start = (t='12:00:00',opts={})=>boot('2026-12-17T'+t+'+01:00',opts);
+function status(s) {
+  const r=s.control(null,{method:'GET',query:'status=1'});
+  assert.equal(r.code,200);
+  assert(Buffer.byteLength(r.body)<=900);
+  return JSON.parse(r.body);
+}
+const alarm=s=>status(s).alarm_seconds;
+const s=start();
+assert.equal(alarm(s), null);
+s.motion();assert.equal(status(s).motion,1);assert.equal(alarm(s),null);
+s.noMotion();assert.equal(alarm(s),900);s.advance(65);assert.equal(alarm(s),835);
+const writes=s.localCalls.length;
+for(let i=0;i<20;i++)assert.equal(alarm(s),835);
+assert.equal(s.localCalls.length,writes);assert.equal(s.calls.length,0);
+s.motion();assert.equal(alarm(s),null);
+s.control({action:'pause',minutes:1});s.advance(30);
+assert.equal(alarm(s),null);assert.equal(status(s).remaining_seconds,30);
+s.advance(30);assert.equal(alarm(s),900);s.advance(45);s.motion();assert.equal(alarm(s),900);
+s.advance(10);s.noMotion();assert.equal(alarm(s),890);
+s.advance(890);assert.equal(status(s).stage,1);assert.equal(alarm(s),null);
+s.reply({status:1,receipt:'R'.repeat(30)});s.advance(30);s.reply({status:1,acknowledged:1,expired:0});
+assert.equal(alarm(s),900);
+const dusk=start('21:45:00');dusk.noMotion();assert.equal(status(dusk).night_first,true);assert.equal(alarm(dusk),null);
+dusk.advance(900);assert.equal(status(dusk).active_window,false);assert.equal(alarm(dusk),null);
+dusk.jump('2026-12-18T08:00:00+01:00');assert.equal(alarm(dusk),900);
+dusk.setClock(false);assert.equal(alarm(dusk),null);
+const overnight=start('23:55:00',{AKTIV_VON:'22:00',AKTIV_BIS:'08:00'});
+overnight.noMotion();assert.equal(alarm(overnight),900);
+const full=start('23:56:00',{ZEITFENSTER_NUTZEN:false,initialClock:false});
+full.noMotion();assert.equal(alarm(full),900);
+const blocked=start('12:00:00',{deferKvs:true});
+blocked.noMotion();assert.equal(alarm(blocked),null);blocked.replyKvs();
+blocked.control({action:'pause',minutes:60});assert.equal(status(blocked).saving,true);assert.equal(alarm(blocked),null);
+blocked.replyKvs(-1);assert.equal(alarm(blocked),900);
+console.log('PASS read-only timer, motion, pause, alarm, acknowledgement, night boundary, clock loss, storage failure.');

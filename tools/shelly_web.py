@@ -6,12 +6,12 @@ incorrect byte offset cannot serve arbitrary source/credentials.
 """
 import json,re
 MAX_BODY_BYTES=900
-RECORD_BYTES=900
+RECORD_BYTES=512
 HEADER_BYTES=12
 TAIL_BYTES=12
 PAYLOAD_BYTES=RECORD_BYTES-HEADER_BYTES-TAIL_BYTES
-MARKER='/*FW_UI_FLASH_V1\n'
-FOOTER='\nFW_UI_END*/\n'
+MARKER='/*FW_UI_FLASH_V1 '
+FOOTER=' FW_UI_END*/'
 
 def split_utf8(text,limit=MAX_BODY_BYTES):
     chunks=[];part='';size=0
@@ -31,7 +31,7 @@ def ascii_asset(page):
     sections=re.split(r'(<script>.*?</script>)',page,flags=re.S)
     text=''.join(js(re.fullmatch(r'<script>(.*?)</script>',s,re.S)) if s.startswith('<script>') else s.encode('ascii','xmlcharrefreplace').decode() for s in sections)
     if '*/' in text:raise ValueError('UI cannot contain a block-comment terminator')
-    return text
+    return text.replace("\n", "").replace("\r", "")
 
 def source_assets(root):
     page=ascii_asset((root/'web/pause.html').read_text(encoding='utf-8'))
@@ -48,18 +48,18 @@ def flash_resource(root):
     return ''.join(record_header(i)+s.ljust(PAYLOAD_BYTES)+record_tail(i) for i,s in enumerate([start]+parts))
 
 def rebase_web_assets(source):
-    if source.count(MARKER)!=1 or not source.endswith(FOOTER):raise ValueError('Missing/ambiguous flash section')
-    for _ in range(8):
-        offset=len(source[:source.index(MARKER)+len(MARKER)].encode('utf-8'))
-        changed,count=re.subn(r'^let PAUSEN_OFFSET = \d+;$',lambda _: 'let PAUSEN_OFFSET = '+str(offset)+';',source,flags=re.M)
-        if count!=1:raise ValueError('Missing flash offset')
-        if changed==source:return source
-        source=changed
-    raise ValueError('Flash offset did not stabilize')
+    if source.count(MARKER)!=1 or source.count(FOOTER)!=1:raise ValueError('Missing/ambiguous flash section')
+    before,asset=source.split(MARKER)
+    data,after=asset.split(FOOTER)
+    if not data.isascii() or not data.isprintable() or '*/' in data:raise ValueError('Invalid flash data')
+    body=before+after.removeprefix('\n')
+    body,count=re.subn(r'^let PAUSEN_OFFSET = \d+;$','let PAUSEN_OFFSET = '+str(len(MARKER))+';',body,flags=re.M)
+    if count!=1:raise ValueError('Missing flash offset')
+    return MARKER+data+FOOTER+'\n'+body
 
 def attach_web_assets(code,root):
-    if MARKER in code:code=code[:code.index(MARKER)]
-    return rebase_web_assets(code.rstrip()+'\n'+MARKER+flash_resource(root)+FOOTER)
+    if MARKER in code:code=code.split(FOOTER,1)[1].lstrip('\n')
+    return rebase_web_assets(MARKER+flash_resource(root)+FOOTER+'\n'+code)
 
 def embedded_assets(source):
     def number(key):
@@ -68,10 +68,8 @@ def embedded_assets(source):
         return int(m.group(1))
     if rebase_web_assets(source)!=source:raise ValueError('Incorrect flash offset')
     offset=number('PAUSEN_OFFSET');count=number('PAUSEN_TEIL_ANZAHL')
-    data=source.encode('utf-8')[offset:]
-    if not data.endswith(FOOTER.encode()):raise ValueError('Invalid flash footer')
-    data=data[:-len(FOOTER.encode())].decode('ascii')
-    if count<1 or count>998 or len(data)!=(count+1)*RECORD_BYTES:raise ValueError('Invalid flash record count')
+    data=source[offset:source.index(FOOTER)]
+    if count<1 or count>99 or len(data)!=(count+1)*RECORD_BYTES:raise ValueError('Invalid flash record count')
     records=[]
     for i in range(count+1):
         block=data[i*RECORD_BYTES:(i+1)*RECORD_BYTES]
@@ -82,6 +80,6 @@ def embedded_assets(source):
 def assert_web_assets(source,root):
     actual=embedded_assets(source);expected=source_assets(root)
     if actual!=expected:raise ValueError('Flash UI differs from canonical source')
-    prefix=source[:source.index(MARKER)]
+    prefix=source.split(FOOTER,1)[1]
     if re.search(r'^let PAUSEN_(?:START|TEILE) =',prefix,re.M):raise ValueError('UI must not be allocated as runtime strings')
     return actual

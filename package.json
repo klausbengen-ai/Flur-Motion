@@ -1,7 +1,7 @@
 {
   "name": "flurwache-build",
   "private": true,
-  "version": "1.6.6",
+  "version": "1.6.7",
   "scripts": {
     "build:runtime": "node tools/build_runtime.cjs"
   },

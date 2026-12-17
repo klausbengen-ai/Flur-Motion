@@ -1,5 +1,17 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.6
-Stand: 13.12.2026
+FLURWACHE - INSTALLATIONSPAKET v1.6.7
+Stand 17.12.2026
+
+COUNTDOWN AM HANDY · VERSION 1.6.7
+
+Zum Aktualisieren die HTML öffnen und die eigene JSON laden. Das bestehende
+Flur-Skript mit dem gesamten Code aktualisieren, einschließlich der ersten
+Zeile. Vorher offene Alarme abschließen. Beim Neustart beginnt die Zeit neu.
+Nach dem Start den bisherigen Link im WLAN oder per VPN neu laden.
+Die Seite zeigt Stunden, Minuten und Sekunden bis zum ersten Alarm.
+Während der Pause wird stattdessen deren Restzeit angezeigt.
+Der Shelly gibt die Zeit vor. Das Handy fragt alle fünf Sekunden neu ab.
+Bei Lesefehlern am Ende des bisherigen Links ?einfach=1 anhängen.
+Nur den Status als JSON erhältst du mit ?status=1.
 
 AUTOMATISCHER COUNTDOWN NACH PAUSE 1.6.6
 
@@ -20,7 +32,7 @@ in kleinen geprüften Datensätzen gelesen. Keine weiteren Server/Skripte nötig
 Gespeicherte Datei ist absichtlich größer; das ist keine Heap-Verbrauchsmessung.
 Neue HTML öffnen, alte JSON laden, Code neu erzeugen und Skript #1 aktualisieren.
 Fertigen Code nicht nachträglich manuell ändern (berechnete Bytepositionen).
-Nach Start Version 1.6.6 und Speicherwerte prüfen. Echter Gerätetest steht aus.
+Nach Start Version 1.6.7 und Speicherwerte prüfen. Echter Gerätetest steht aus.
 
 NEUES HANDY-LAYOUT 1.6.4
 

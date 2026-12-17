@@ -7,7 +7,7 @@ const translate=expr=>expr.replace(/\b[A-Za-z_][A-Za-z0-9_]*\b/g,name=>symbols['
 const {finalisiereShellyWeb}=require('../tools/flash-web-client.js');
 const compiled=fs.readFileSync(path.join(__dirname,'..','Shelly_Flur_Pushover_15min.js'),'utf8');
 let source=readable?fs.readFileSync(path.join(__dirname,'..','src/Flurwache.js'),'utf8'):compiled;
-if(readable){source=source.replace(/^let PAUSEN_TEIL_ANZAHL = \d+;$/m,compiled.match(/^let PAUSEN_TEIL_ANZAHL = \d+;$/m)[0]);source=source.trimEnd()+'\n'+compiled.slice(compiled.indexOf('/*FW_UI_FLASH_V1\n'));}
+if(readable){source=source.replace(/^let PAUSEN_TEIL_ANZAHL = \d+;$/m,compiled.match(/^let PAUSEN_TEIL_ANZAHL = \d+;$/m)[0]);source=source.trimEnd()+'\n'+compiled.split('\n')[0]+'\n';}
 source=source.replace('FREUND_USER_KEY_EINTRAGEN','F'.repeat(30));
 
 let checks=0;
@@ -21,10 +21,12 @@ function boot(iso,opts={},program=source){
  let code=program.replace('APP_TOKEN_EINTRAGEN','A'.repeat(30)).replace('USER_KEY_EINTRAGEN','B'.repeat(30));
  for(const [name,value] of Object.entries(opts))code=code.replace(new RegExp('^let '+name+' = [^\\n]*;[^\\n]*$','m'),'let '+name+' = '+JSON.stringify(value)+';');
  code=finalisiereShellyWeb(code);
+ if(opts.windows)code=code.replace(/\n/g,'\r\n');
+ if(opts.editorChange)code=code.replace('let INAKTIV_MINUTEN = 15;', 'let INAKTIV_MINUTEN = 5;');
  const storedCode=Buffer.from(code,'utf8');
  function flashReply(item,error=0){const offset=opts.wrongFlashOffset?item.args.offset-20:item.args.offset;let data=storedCode.subarray(offset,offset+item.args.len).toString('ascii');if(opts.corruptFlashTail)data=data.slice(0,-1)+'X';if(opts.shortFlash)data=data.slice(0,-1);item.callback(error?null:{data,left:storedCode.length-offset-item.args.len},error);}
  const c=vm.createContext({print:(...x)=>logs.push(x.join(' ')),
- Shelly:{getCurrentScriptId:()=>opts.scriptId||1,getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{if(method==='Script.GetCode'){assert.equal(args.id,opts.scriptId||1);assert.equal(args.len,900);const item={method,args,callback};localCalls.push(item);if(opts.deferFlash)flashPending.push(item);else flashReply(item,opts.flashError||0);return;}if(method.startsWith('KVS.')){const item={method,args,callback};localCalls.push(item);if(opts.deferKvs)kvPending.push(item);else kvReply(item,method==='KVS.Get'?(opts.readError||0):(opts.writeError||0));return;}calls.push({wall,uptime,method,args,stage:vm.runInContext(translate('alarmStufe'),c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
+ Shelly:{getCurrentScriptId:()=>opts.scriptId||1,getComponentStatus:(component)=>{if(component==='switch:0')return {output:relay};const d=new Date(wall*1000);return {uptime,time:clock?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):null,unixtime:clock?wall:null};},call:(method,args,callback)=>{if(method==='Script.GetCode'){assert.equal(args.id,opts.scriptId||1);assert.equal(args.len,512);const item={method,args,callback};localCalls.push(item);if(opts.deferFlash)flashPending.push(item);else flashReply(item,opts.flashError||0);return;}if(method.startsWith('KVS.')){const item={method,args,callback};localCalls.push(item);if(opts.deferKvs)kvPending.push(item);else kvReply(item,method==='KVS.Get'?(opts.readError||0):(opts.writeError||0));return;}calls.push({wall,uptime,method,args,stage:vm.runInContext(translate('alarmStufe'),c)});if(method==='Switch.Set'){const item={args,callback};if(opts.deferSwitch)switchPending.push(item);else switchReply(item,switchErrors.shift()||0);}else pending.push({callback,method,args});}},
  HTTPServer:{registerEndpoint:(name,handler)=>{endpoint=handler;return "/script/1/"+name;}},
  Timer:{set:(...args)=>{timers.push(args);return timers.length;}},BLE:{Scanner:{SCAN_RESULT:1,INFINITE_SCAN:-1,Subscribe:()=>{},Start:()=>true}}});
  vm.runInContext('String.prototype.at=function(i){return this.charCodeAt(i);};',c);vm.runInContext(code,c);

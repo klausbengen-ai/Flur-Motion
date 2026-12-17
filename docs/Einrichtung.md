@@ -1,6 +1,48 @@
 # Flurwache – die HTML-Anwendung für deine Shelly-Alarmkette
 
-Stand: 13.12.2026 · Version 1.6.6
+Stand 17.12.2026 · Version 1.6.7
+
+## Restzeit auf dem Handy · Version 1.6.7
+
+Öffne im WLAN oder per VPN `http://<Shelly-IP>/script/<Skript-ID>/flurwache`.
+Die grüne Karte zeigt die verbleibende Zeit bis zum ersten Alarm in Stunden, Minuten
+und Sekunden. Bei 15 Minuten Wartezeit und Timerstart um 13:15 Uhr siehst du um
+13:24 Uhr noch **00:06:00**, sofern sich im Flur nichts bewegt. Eine neue Meldung
+kann den Termin ändern. Der Shelly entscheidet über den Alarm, auch bei geschlossenem
+Browser. Die Anzeige zählt lokal jede Sekunde und fragt den Shelly alle fünf Sekunden
+ab. Bei null wartet sie auf die Bestätigung des Gerätes. Prüftakt und Zustellung
+können den tatsächlichen Alarm um einige Sekunden verschieben.
+
+Während einer Schlafpause erscheint die verbleibende Pause. Nach ihrem Ende beginnt
+innerhalb der Aktivzeit die volle Wartezeit. Ist vorher Nachtpause, fehlt noch eine
+Sensormeldung, ist eine Alarmkette aktiv oder scheitert die Statusabfrage, gibt es
+keinen verlässlichen neuen Alarmtermin. Die Seite erklärt den jeweiligen Zustand.
+
+**Wenn die Bedienseite nicht lesbar war**, aktualisiere das vorhandene Skript mit
+der neuen HTML und deiner bisherigen JSON. Der Link bleibt gleich. Beim Update
+gehen laufende Timer und offene Alarmkennungen verloren. Erst laufende Alarme
+abschließen. Nach dem Start die Version 1.6.7 und den Speicher am Gerät prüfen.
+Beim normalen Kaltstart einmal durch den Flur gehen und die Ruhemeldung abwarten.
+
+Die Handyseite steht jetzt als erste Zeile vor den Einstellungen. Geänderte
+Zeilenenden oder eine andere Stellenzahl der Minuten verschieben sie nicht mehr.
+Die erste Zeile vollständig übertragen. Der Shelly liest einzeln geprüfte Blöcke von
+512 Byte. Die alte Sammelmeldung allein verrät nicht, welcher Leseversuch scheiterte.
+Bei einem Lesefehler steht im Protokoll `[WEB] Teil/RPC/Bytes` ohne Skriptinhalt.
+
+- Mit `?einfach=1` am Ende des Links öffnest du die Basisansicht direkt. Sie zeigt die
+  Restsekunden und kann eine Pause in Minuten setzen oder beenden. Sie benötigt keinen
+  Abruf von Seitenteilen. Bei einem Fehler im ersten Block öffnet sie sich automatisch.
+- Mit `?status=1` liest du den aktuellen Zustand als JSON. `alarm_seconds` ist die Restzeit
+  bis Alarmstufe 1, `remaining_seconds` die Restzeit der Pause. `null` bedeutet, dass es
+  gerade keinen entsprechenden bestätigten Timer gibt. `paused` zeigt die manuelle
+  Pause. Bei `loaded=false` oder `saving=true` die nächste Abfrage abwarten.
+- Der Test `node tests/countdown.cjs` prüft Zeitablauf und Unterbrechungen.
+  `node tests/web_transport.cjs` prüft auch Windows-Zeilenenden und Lesefehler.
+  Die Gerätefassung hat 19.596 ausführbare Quelltextbytes. Der RAM-Bedarf kann erst
+  auf dem Shelly gemessen werden.
+
+[Beschreibung von Script.GetCode](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#scriptgetcode)
 
 ## Automatischer Countdown nach einer Pause – Version 1.6.6
 
@@ -34,12 +76,12 @@ Verschlüsselte oder ungültige Telegramme sind weiterhin ein Sensorfehler.
 
 **Update:** Neue HTML öffnen, bisherige JSON laden, Zeiten prüfen und den vollständigen
 Code für das vorhandene Flur-Skript neu erzeugen. Die JSON und der Bedienlink bleiben
-kompatibel. Den fertigen Gerätecode wegen berechneter Bytepositionen nicht manuell
-ändern. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.6` zeigen.
+kompatibel. Bitte immer das gesamte Skript einschließlich der ersten Zeile
+übertragen. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.7` zeigen.
 
 Geprüft mit 80 lokalen Backend-Szenarien, darunter alte/fehlende Sensorzustände,
 Pausenende, Paketwiederholungen, Quittierungen und fehlschlagende Pausenspeicherung.
-Die Gerätefassung umfasst 26.315 Bytes, davon 19.985 ausführbare Quelltextbytes und
+Die Gerätefassung von 1.6.6 umfasste 26.315 Bytes, davon 19.985 ausführbare Quelltextbytes und
 6.300 Bytes Flash-Daten. Das sind Dateigrößen, keine Messung des RAM-Verbrauchs.
 Start, Speicherreserve und Alarmkette nach dem Update auf dem echten Shelly prüfen.
 
