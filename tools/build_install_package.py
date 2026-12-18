@@ -3,7 +3,7 @@ from pathlib import Path
 import hashlib, json, zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '1.6.7'
+VERSION = '1.6.8'
 OUTPUT = ROOT / 'dist' / f'Flurwache_Installationspaket_v{VERSION}.zip'
 FILES = {
     'Flurwache_Einrichtung.html': ROOT / 'index.html',
@@ -31,7 +31,7 @@ def build():
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(OUTPUT, 'w', compression=zipfile.ZIP_DEFLATED) as z:
         for name, content in data.items():
-            info = zipfile.ZipInfo(name, date_time=(2026, 12, 17, 13, 30, 0))
+            info = zipfile.ZipInfo(name, date_time=(2026, 12, 18, 6, 40, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             z.writestr(info, content)

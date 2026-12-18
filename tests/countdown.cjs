@@ -36,3 +36,13 @@ blocked.noMotion();assert.equal(alarm(blocked),null);blocked.replyKvs();
 blocked.control({action:'pause',minutes:60});assert.equal(status(blocked).saving,true);assert.equal(alarm(blocked),null);
 blocked.replyKvs(-1);assert.equal(alarm(blocked),900);
 console.log('PASS read-only timer, motion, pause, alarm, acknowledgement, night boundary, clock loss, storage failure.');
+
+const morning=start('06:38:00',{AKTIV_VON:'07:55'});
+assert.equal(status(morning).activation_seconds,4620);
+morning.advance(17);assert.equal(status(morning).activation_seconds,4603);
+morning.control({action:'pause',minutes:1});assert.equal(status(morning).activation_seconds,null);
+morning.advance(60);assert.equal(status(morning).activation_seconds,4543);
+morning.advance(4543);assert.equal(status(morning).activation_seconds,null);
+assert.equal(status(morning).active_window,true);assert.equal(alarm(morning),900);
+assert.equal(status(full).activation_seconds,null);
+assert.equal(status(dusk).activation_seconds,null);

@@ -10,14 +10,18 @@ h2{font-size:19px;margin:0 0 14px}.row{display:grid;grid-template-columns:repeat
 button,input{width:100%;min-width:0;height:48px;border:1px solid #bfceca;border-radius:11px;padding:0 8px;font:inherit}input{background:white;color:inherit;font-variant-numeric:tabular-nums}button{background:#087567;color:white;border:0;font-size:15px;font-weight:550}
 #refresh{border:1px solid #ffffff50;width:40px;height:40px;background:transparent;font-size:23px;flex-shrink:0}#resume{background:white;color:#087567;border:1px solid;margin-top:16px}button:disabled,#resume:disabled{opacity:.55}
 label{display:block;margin:14px 0 6px}.hint{margin:10px 0 0}#message{font-size:14px;color:#a6f1d8;margin-bottom:0}#message:empty{display:none}#message.error{color:#ffd39d}input::-webkit-date-and-time-value{text-align:left}
+.field{display:block;position:relative;min-width:0;height:48px;overflow:hidden;border:1px solid #bfceca;border-radius:11px;background:white}
+.field:focus-within{border-color:#087567;box-shadow:0 0 0 2px #08756733}
+.field input{position:absolute;inset:0;-webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:0;max-width:100%;width:100%;height:100%;min-height:0;max-height:100%;border:0;margin:0;padding:0 9px;border-radius:0;outline:none;text-align:left;background:transparent}
+#until::-webkit-date-and-time-value{margin:0;text-align:left;min-width:0}
 </style>
-<main><header><h1>Flurwache</h1><small>1.6.7</small></header>
+<main><header><h1>Flurwache</h1><small>1.6.8</small></header>
 <section id="overview"><div class="line"><div id="state" role="status">Status wird geladen</div><button id="refresh" aria-label="Status aktualisieren">↻</button></div>
 <div id="count" hidden><div id="caption"></div><div id="digits" role="timer"></div><div id="track"><div id="bar"></div></div></div>
 <div id="detail"></div><small id="clock"></small><p id="message" role="status"></p></section>
 <section><h2>Überwachung pausieren</h2><div class="row"><button data-minutes="60">1 Stunde</button><button data-minutes="180">3 Stunden</button></div>
-<label for="minutes">Eigene Dauer in Minuten</label><div class="row"><input id="minutes" type="number" min="1" max="1440" value="180"><button id="custom">Pausieren</button></div>
-<label for="until">Bis Uhrzeit am Shelly</label><div class="row"><input id="until" type="time"><button id="untilBtn">Pausieren</button></div>
+<label for="minutes">Eigene Dauer in Minuten</label><div class="row"><span class="field"><input id="minutes" type="number" min="1" max="1440" value="180"></span><button id="custom">Für Dauer</button></div>
+<label for="until">Endzeit am Shelly</label><div class="row"><span class="field"><input id="until" type="time"></span><button id="untilBtn">Bis Uhrzeit</button></div>
 <p class="hint">Vergangene Uhrzeiten gelten für morgen.</p><button id="resume">Pause beenden</button><p class="hint">Danach beginnt die volle Wartezeit innerhalb der Aktivzeit neu. Alarme bitte in Pushover quittieren.</p></section></main>
 <script>
 "use strict";
@@ -47,7 +51,7 @@ function show(d){
  else if(d.alarm_active){title=d.stage?"Alarmstufe "+d.stage+" aktiv":"Alarm oder Schaltvorgang";note="Offene Alarme in Pushover quittieren.";color="#ffa799";}
  else if(d.paused){title="Flurwache pausiert";seconds=d.remaining_seconds;note="Bis "+new Date(d.until_unix*1000).toLocaleString("de-DE")+" (Handyzeit)";}
  else if(!d.clock_valid&&d.schedule!=="rund um die Uhr"){title="Gerätezeit fehlt";note="Uhrzeit am Shelly prüfen.";}
- else if(!d.active_window){title="Reguläre Nachtpause";note="Derzeit starten keine neuen Alarme.";}
+ else if(!d.active_window){title="Reguläre Nachtpause";seconds=d.activation_seconds??null;note="Aktiv ab "+d.schedule.slice(0,5)+" Uhr · Shelly-Zeit";}
  else if(d.night_first){title="Überwachung aktiv";note="Die Nachtpause beginnt vor dem ersten Alarm.";}
  else if(d.encrypted){title="Sensor verschlüsselt";note="Sensoreinstellungen prüfen.";}
  else if(d.done){title="Alarmkette beendet";note="Warte auf neue Bewegung.";}
@@ -56,8 +60,8 @@ function show(d){
  }
  el("state").textContent=title;el("state").style.setProperty("--dot",color);
  el("detail").textContent=note;el("clock").textContent=d?"Shelly "+(d.device_time||"–")+" · Aktivzeit "+d.schedule:"";
- el("count").hidden=seconds===null;el("caption").textContent=d?.paused?"Verbleibende Pause":"Bis zum ersten Alarm";
- el("track").hidden=!!d?.paused;
+ el("count").hidden=seconds===null;el("caption").textContent=d?.paused?"Verbleibende Pause":!d?.active_window?"Überwachung beginnt in":"Bis zum ersten Alarm";
+ el("track").hidden=!!d?.paused||!d?.active_window;
  zero=seconds===0;tick();controls();
 }
 async function request(action){

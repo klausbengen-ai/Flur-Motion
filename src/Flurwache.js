@@ -1,6 +1,6 @@
 // Shelly Plus Plug S / Shelly BLU Motion SBMO-003Z
 // Zwei Alarmstufen mit jeweils eigener Pushover-Quittierung.
-// Version 1.6.7 / 17.12.2026
+// Version 1.6.8 / 18.12.2026
 // Wartezeit beginnt mit der Meldung "keine Bewegung" (Sensor-Nachlauf).
 // Eigene Quittierung startet die volle Wartezeit neu, auch ohne neue Bewegung.
 // Pushover erinnert jede Minute bis zur Quittierung, maximal zehn Minuten.
@@ -68,7 +68,7 @@ let pauseBisLaufzeit = null;
 let pausePfad = "";
 let PAUSE_SPEICHER = "flurwache_pause_v1";
 let PAUSEN_OFFSET = 0;
-let PAUSEN_TEIL_ANZAHL = 16;
+let PAUSEN_TEIL_ANZAHL = 17;
 let pauseSeiteLiest = false;
 
 function pauseLaeuft() {
@@ -149,10 +149,12 @@ function pauseStatus() {
       if (nacht) sek = null;
     }
   }
-  return {ok: true, version: "1.6.7", loaded: pauseGeladen, busy: pauseAenderung || sendet,
+  return {ok: true, version: "1.6.8", loaded: pauseGeladen, busy: pauseAenderung || sendet,
     paused: pauseBisUnix > 0, until_unix: pauseBisUnix, remaining_seconds: rest,
     clock_valid: uhr,
     device_time: sys.time, active_window: zeitStatus === 1,
+    activation_seconds: uhr && zeitStatus === 0 && !aktiv && !pauseLaeuft() ?
+      Math.max(0, ((uhrzeitMinuten(AKTIV_VON) - uhrzeitMinuten(sys.time) + 1440) % 1440) * 60 - sys.unixtime % 60) : null,
     alarm_active: aktiv, alarm_seconds: sek, night_first: nacht,
     motion: bewegung, done: fertig, stage: alarmStufe, encrypted: verschluesseltGemeldet,
     saving: pauseAenderung,
@@ -798,7 +800,7 @@ function pruefen() {
 }
 
 function starten() {
-  print("[VERSION] Flurwache 1.6.7; Bedienseite wird aus Flash gelesen.");
+  print("[VERSION] Flurwache 1.6.8; Bedienseite wird aus Flash gelesen.");
   if (typeof SIRENE_NUTZEN !== "boolean") {
     print("STOPP: SIRENE_NUTZEN muss true oder false sein.");
     return;

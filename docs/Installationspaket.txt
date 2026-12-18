@@ -1,7 +1,13 @@
-FLURWACHE - INSTALLATIONSPAKET v1.6.7
-Stand 17.12.2026
+FLURWACHE - INSTALLATIONSPAKET v1.6.8
+Stand 18.12.2026
 
-COUNTDOWN AM HANDY · VERSION 1.6.7
+Die Nachtpause zeigt jetzt die Zeit bis zur nächsten Aktivzeit nach der lokalen
+Shelly-Uhr. Bei einer Zeitumstellung kann sich die Anzeige beim Uhrwechsel um
+eine Stunde korrigieren. Eine manuelle Pause hat Vorrang. „Für Dauer“ verwendet
+die eingegebenen Minuten, „Bis Uhrzeit“ die Endzeit am Shelly. Die beiden
+Eingabefelder haben gleich große Rahmen und feste Abstände zu den Tasten.
+
+COUNTDOWN AM HANDY · VERSION 1.6.8
 
 Zum Aktualisieren die HTML öffnen und die eigene JSON laden. Das bestehende
 Flur-Skript mit dem gesamten Code aktualisieren, einschließlich der ersten
@@ -32,7 +38,7 @@ in kleinen geprüften Datensätzen gelesen. Keine weiteren Server/Skripte nötig
 Gespeicherte Datei ist absichtlich größer; das ist keine Heap-Verbrauchsmessung.
 Neue HTML öffnen, alte JSON laden, Code neu erzeugen und Skript #1 aktualisieren.
 Fertigen Code nicht nachträglich manuell ändern (berechnete Bytepositionen).
-Nach Start Version 1.6.7 und Speicherwerte prüfen. Echter Gerätetest steht aus.
+Nach Start Version 1.6.8 und Speicherwerte prüfen. Echter Gerätetest steht aus.
 
 NEUES HANDY-LAYOUT 1.6.4
 

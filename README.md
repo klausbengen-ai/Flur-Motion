@@ -6,7 +6,7 @@ Firmware 1.7.6) und Shelly BLU Motion SBMO-003Z.
 
 ## Installationspaket herunterladen
 
-**[Komplettes Installationspaket v1.6.7 als ZIP](dist/Flurwache_Installationspaket_v1.6.7.zip?raw=1)**
+**[Komplettes Installationspaket v1.6.8 als ZIP](dist/Flurwache_Installationspaket_v1.6.8.zip?raw=1)**
 
 Enthalten sind die HTML-Anwendung, der grafische Ablaufplan als PDF, eine importierbare
 JSON-Einstellungsdatei, die Skriptvorlage und beide Anleitungen. Es sind keine
@@ -23,7 +23,13 @@ Die [Schnellstart-Anleitung](docs/Installationspaket.txt) erklärt die Schritte.
 `python3 tools/build_install_package.py` erzeugt dieselbe ZIP reproduzierbar aus
 den öffentlichen Projektdateien und prüft Beispielwerte und Paketinhalt.
 
-## Restzeit auf dem Handy · Version 1.6.7
+Die Nachtpause zeigt jetzt die Zeit bis zur nächsten Aktivzeit nach der lokalen
+Shelly-Uhr. Bei einer Zeitumstellung kann sich die Anzeige beim Uhrwechsel um
+eine Stunde korrigieren. Eine manuelle Pause hat Vorrang. „Für Dauer“ verwendet
+die eingegebenen Minuten, „Bis Uhrzeit“ die Endzeit am Shelly. Die beiden
+Eingabefelder haben gleich große Rahmen und feste Abstände zu den Tasten.
+
+## Restzeit auf dem Handy · Version 1.6.8
 
 Öffne im WLAN oder per VPN `http://<Shelly-IP>/script/<Skript-ID>/flurwache`.
 Die grüne Karte zeigt die verbleibende Zeit bis zum ersten Alarm in Stunden, Minuten
@@ -42,7 +48,7 @@ keinen verlässlichen neuen Alarmtermin. Die Seite erklärt den jeweiligen Zusta
 **Wenn die Bedienseite nicht lesbar war**, aktualisiere das vorhandene Skript mit
 der neuen HTML und deiner bisherigen JSON. Der Link bleibt gleich. Beim Update
 gehen laufende Timer und offene Alarmkennungen verloren. Erst laufende Alarme
-abschließen. Nach dem Start die Version 1.6.7 und den Speicher am Gerät prüfen.
+abschließen. Nach dem Start die Version 1.6.8 und den Speicher am Gerät prüfen.
 Beim normalen Kaltstart einmal durch den Flur gehen und die Ruhemeldung abwarten.
 
 Die Handyseite steht jetzt als erste Zeile vor den Einstellungen. Geänderte
@@ -60,12 +66,12 @@ Bei einem Lesefehler steht im Protokoll `[WEB] Teil/RPC/Bytes` ohne Skriptinhalt
   Pause. Bei `loaded=false` oder `saving=true` die nächste Abfrage abwarten.
 - Der Test `node tests/countdown.cjs` prüft Zeitablauf und Unterbrechungen.
   `node tests/web_transport.cjs` prüft auch Windows-Zeilenenden und Lesefehler.
-  Die Gerätefassung hat 19.596 ausführbare Quelltextbytes. Der RAM-Bedarf kann erst
+  Die Gerätefassung hat 19.703 ausführbare Quelltextbytes. Der RAM-Bedarf kann erst
   auf dem Shelly gemessen werden.
 
 [Beschreibung von Script.GetCode](https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script/#scriptgetcode)
 
-![Handyansicht mit simuliertem Countdown](docs/Flurwache_Handy_v1.6.7.png)
+![Handyansicht mit simuliertem Countdown](docs/Flurwache_Handy_v1.6.8.png)
 
 ## Automatischer Countdown nach einer Pause – Version 1.6.6
 
@@ -100,7 +106,7 @@ Verschlüsselte oder ungültige Telegramme sind weiterhin ein Sensorfehler.
 **Update:** Neue HTML öffnen, bisherige JSON laden, Zeiten prüfen und den vollständigen
 Code für das vorhandene Flur-Skript neu erzeugen. Die JSON und der Bedienlink bleiben
 kompatibel. Bitte immer das gesamte Skript einschließlich der ersten Zeile
-übertragen. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.7` zeigen.
+übertragen. Nach dem Start muss die Konsole `[VERSION] Flurwache 1.6.8` zeigen.
 
 Geprüft mit 80 lokalen Backend-Szenarien, darunter alte/fehlende Sensorzustände,
 Pausenende, Paketwiederholungen, Quittierungen und fehlschlagende Pausenspeicherung.
@@ -348,4 +354,4 @@ müssen nach Einrichtung vor Ort getestet werden.
 - [Pushover Quittierungen](https://pushover.net/api/receipts)
 - [Eigene Pushover-Töne](https://blog.pushover.net/posts/2021/3/custom-sounds)
 
-Stand 17.12.2026 · Anwendung 1.6.7.
+Stand 18.12.2026 · Anwendung 1.6.8.
